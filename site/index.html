@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carvo — スノーボード・サーフスケート滑走フォームロガー</title>
+  <meta name="description" content="1ラン＝1セッションで50Hz IMU・GPS・気圧・心拍を記録し、リフト上での即時振り返りと帰宅後のAI分析・3D比較につなげる完全ローカル完結のAndroidセンサーロガー。">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へスキップ</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./">
+        <img src="./assets/favicon.svg" alt="" width="30" height="30">
+        <span>Carvo</span>
+      </a>
+      <nav class="nav" aria-label="メインナビゲーション">
+        <a href="./" aria-current="page">トップ</a>
+        <a href="./privacy/">プライバシー</a>
+        <a href="./terms/">利用規約</a>
+        <a href="./support/">サポート</a>
+        <a href="./viewer/">3D ビューア</a>
+        <a class="lang-switch" href="./en/" hreflang="en">EN</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <section class="hero">
+      <div class="badge-row">
+        <span class="badge">Android 14+ (minSdk 34)</span>
+        <span class="badge green">完全ローカル完結・広告なし</span>
+        <span class="badge amber">クローズドテスト準備中</span>
+      </div>
+      <h1>滑走をデータで、<br>次の1本をもっと鋭く。</h1>
+      <p class="tagline">
+        Carvo（カーボ）は、スノーボードとサーフスケートのための滑走・ターン解析用 Android センサーロガーです。
+        <strong>「1ラン（1セット）＝ 1セッション」</strong>を基本単位とし、リフト上でのオフライン即時振り返りと、
+        帰宅後の生成 AI（Gemini）による定量分析をシームレスにつなぎます。
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="./viewer/">3D ゴースト比較ビューア（準備中）</a>
+        <a class="btn btn-secondary" href="./support/">使い方・クローズドテスト案内</a>
+        <span class="placeholder" data-placeholder="PLAY_STORE_URL">[Google Play 公開後にリンクを設定]</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>主な機能</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>20 / 50 / 100Hz IMU + GPS + 気圧記録</h3>
+          <p>
+            端末内蔵の IMU（加速度・重力・角速度・姿勢角・クォータニオン）、GPS（速度・距離・軌跡）、
+            気圧センサーをフォアグラウンドサービスでバックグラウンド記録。画面オフ・ポケット収納のまま計測できます。
+            GPS が使えない公園・屋内でも IMU 単独で動作します。
+          </p>
+        </article>
+        <article class="card">
+          <h3>収納待機 + 3秒ニュートラル基準</h3>
+          <p>
+            RECORD 押下後の収納待機カウントダウンと、音・バイブ合図付きの 3 秒ニュートラル姿勢キャリブレーションで基準値を記録。
+            生値を保持しつつセッションごとの装着ズレ補正に対応します。
+          </p>
+        </article>
+        <article class="card">
+          <h3>リフト上クイック振り返り</h3>
+          <p>
+            停止直後に計測時間・最大体感 G・最高速・標高差・左右ロール / 角速度ピーク比・前回比をオフラインで即時表示。
+            次の 1 本に向けた修正ポイントをリフト上で確認できます。
+          </p>
+        </article>
+        <article class="card">
+          <h3>BLE 心拍 &amp; Health Connect 連携（任意）</h3>
+          <p>
+            標準 BLE 心拍センサー（0x180D）からのリアルタイム記録に対応。
+            許可時は Health Connect から睡眠・安静時心拍数・HRV・心拍数を読み取り専用で取得し、
+            エクスポート時に体調コンテキストとしてローカル同梱できます。
+          </p>
+        </article>
+        <article class="card">
+          <h3>AI 分析・地図向けエクスポート</h3>
+          <p>
+            CSV / JSON / GPX / KML / ZIP の書き出し・共有に対応。
+            Google マイマップ / Google Earth での軌跡確認や、Gemini 向けプロンプト生成と組み合わせたターン・左右差の分析が手軽に行えます。
+          </p>
+        </article>
+        <article class="card">
+          <h3>ウォッチ操作待機（MediaSession）</h3>
+          <p>
+            ウェアラブル端末のメディアコントロールから開始・停止・マーカー打刻・キャリブスキップを手元操作。
+            グローブを着けたまま連続ランを記録できます。
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>プライバシーファースト設計</h2>
+      <div class="callout green">
+        <p>
+          <strong>サーバー送信ゼロ・アカウント登録なし・広告なし。</strong>
+          Carvo は <code>INTERNET</code> 権限を持たず、記録したログ・位置情報・健康データはすべてお使いの端末内のみに保存されます。
+          外部サービスへの共有は、ユーザー自身がエクスポート／共有操作を行った場合にのみ実行されます。
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>公式ドキュメント・ツール</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>プライバシーポリシー</h3>
+          <p>位置情報、モーションセンサー、BLE 心拍、Health Connect、Web ビューアにおけるデータの取り扱いについて。</p>
+          <a class="card-link" href="./privacy/">プライバシーポリシーを読む →</a>
+        </article>
+        <article class="card">
+          <h3>利用規約・免責事項</h3>
+          <p>滑走中の安全上の注意、非医療機器としての位置づけ、計測精度・データ保全・外部 AI 共有に関する利用条件。</p>
+          <a class="card-link" href="./terms/">利用規約を読む →</a>
+        </article>
+        <article class="card">
+          <h3>3D ゴースト比較ビューア</h3>
+          <p>ブラウザ完結で <code>imu.csv</code> を読み込み、左右ターンや通常／スイッチのフォームを重ねて比較する Web ツール（開発中）。</p>
+          <a class="card-link" href="./viewer/">ビューアを開く →</a>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>© <span class="placeholder" data-placeholder="DEVELOPER_NAME">[開発者名（確定後に差し替え）]</span> · Carvo</div>
+      <div class="footer-links">
+        <a href="./privacy/">プライバシーポリシー</a>
+        <a href="./terms/">利用規約</a>
+        <a href="./support/">サポート</a>
+        <a href="./viewer/">3D ビューア</a>
+        <a href="./en/" hreflang="en">English</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

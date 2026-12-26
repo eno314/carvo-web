@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carvo — Snowboard &amp; Surfskate Ride Logger</title>
+  <meta name="description" content="A local-only Android sensor logger for snowboard and surfskate runs. Capture 50Hz IMU, GPS, barometer, and heart rate data for instant lift reviews and AI-assisted coaching.">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./">
+        <img src="../assets/favicon.svg" alt="" width="30" height="30">
+        <span>Carvo</span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="./" aria-current="page">Home</a>
+        <a href="./privacy/">Privacy</a>
+        <a href="./terms/">Terms</a>
+        <a href="./support/">Support</a>
+        <a href="../viewer/">3D Viewer</a>
+        <a class="lang-switch" href="../" hreflang="ja">JA</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <section class="hero">
+      <div class="badge-row">
+        <span class="badge">Android 14+ (minSdk 34)</span>
+        <span class="badge green">100% Local-Only · Ad-Free</span>
+        <span class="badge amber">Closed Testing Soon</span>
+      </div>
+      <h1>Turn Every Run Into<br>Clearer Carving Feedback.</h1>
+      <p class="tagline">
+        Carvo is an Android sensor logger built for snowboard and surfskate turn analysis.
+        Designed around <strong>1 run = 1 session</strong>, it connects instant offline quick reviews on the chairlift
+        with deeper post-session analysis using generative AI (Gemini).
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="../viewer/">3D Ghost Comparison Viewer (Preview)</a>
+        <a class="btn btn-secondary" href="./support/">Guide &amp; Closed Testing</a>
+        <span class="placeholder" data-placeholder="PLAY_STORE_URL">[Google Play link coming soon]</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Key Features</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>20 / 50 / 100Hz IMU + GPS + Barometer</h3>
+          <p>
+            Records raw IMU data (linear acceleration, gravity, gyroscope, Euler angles, quaternion), GPS speed/track,
+            and barometric relative altitude via a foreground service with screen-off support. Continues logging IMU data
+            even without GPS signal or location permission.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Stow Countdown &amp; 3-Second Calibration</h3>
+          <p>
+            Includes an optional stow countdown and audio/haptic 3-second neutral stance calibration.
+            Raw device-frame sensor values are preserved in <code>imu.csv</code> with baseline offsets saved in
+            <code>summary.json</code> for reliable downstream alignment.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Instant Offline Lift Review</h3>
+          <p>
+            Immediately after stopping a run, Carvo calculates duration, peak felt G, max speed, elevation change,
+            left/right roll and angular velocity peak ratios, and delta vs. your previous session—completely offline.
+          </p>
+        </article>
+        <article class="card">
+          <h3>BLE Heart Rate &amp; Health Connect (Optional)</h3>
+          <p>
+            Supports standard BLE heart rate sensors (<code>0x180D</code>). When permitted, Carvo reads sleep,
+            resting heart rate, HRV, and heart rate from Health Connect solely to bundle local recovery context during export.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Flexible Export for AI &amp; Maps</h3>
+          <p>
+            Exports ZIP bundles or individual uncompressed files (CSV / JSON / GPX / KML) via SAF folder export
+            or Android ShareSheet, ready for Google My Maps, Google Earth, and Gemini prompt-assisted review.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Watch Remote Standby (MediaSession)</h3>
+          <p>
+            Control start, stop, marker tagging, and calibration skip from wearable media controls while keeping
+            your phone safely zipped in a pocket or waist pouch.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Privacy-First by Design</h2>
+      <div class="callout green">
+        <p>
+          <strong>Zero server uploads. No accounts. No ads.</strong>
+          Carvo does not request the <code>INTERNET</code> permission. All recorded logs, location tracks, and health context
+          remain strictly on your device until you explicitly choose to export or share them.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Documentation &amp; Tools</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Privacy Policy</h3>
+          <p>How Carvo handles motion sensors, GPS location, BLE heart rate, Health Connect data, and the Web viewer.</p>
+          <a class="card-link" href="./privacy/">Read Privacy Policy →</a>
+        </article>
+        <article class="card">
+          <h3>Terms of Use &amp; Disclaimers</h3>
+          <p>Safety guidelines, non-medical-device disclaimer, sensor accuracy notes, and external AI sharing terms.</p>
+          <a class="card-link" href="./terms/">Read Terms of Use →</a>
+        </article>
+        <article class="card">
+          <h3>3D Ghost Comparison Viewer</h3>
+          <p>A browser-based tool to overlay and compare <code>imu.csv</code> runs locally in 3D (in development).</p>
+          <a class="card-link" href="../viewer/">Open Viewer →</a>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>© <span class="placeholder" data-placeholder="DEVELOPER_NAME">[Developer Name (TBD)]</span> · Carvo</div>
+      <div class="footer-links">
+        <a href="./privacy/">Privacy Policy</a>
+        <a href="./terms/">Terms of Use</a>
+        <a href="./support/">Support</a>
+        <a href="../viewer/">3D Viewer</a>
+        <a href="../" hreflang="ja">日本語</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy | Carvo</title>
+  <meta name="description" content="Privacy Policy for the Carvo Android app and Web viewer. 100% local-only processing, zero server uploads, and Health Connect Limited Use compliance.">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../">
+        <img src="../../assets/favicon.svg" alt="" width="30" height="30">
+        <span>Carvo</span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="../">Home</a>
+        <a href="./" aria-current="page">Privacy</a>
+        <a href="../terms/">Terms</a>
+        <a href="../support/">Support</a>
+        <a href="../../viewer/">3D Viewer</a>
+        <a class="lang-switch" href="../../privacy/" hreflang="ja">JA</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <article class="prose">
+      <header class="page-header">
+        <span class="badge green">100% Local-Only · Zero Server Uploads</span>
+        <h1>Privacy Policy</h1>
+        <p class="page-meta">
+          Effective / Last Updated: <span class="placeholder" data-placeholder="EFFECTIVE_DATE">[YYYY-MM-DD (TBD)]</span><br>
+          Developer: <span class="placeholder" data-placeholder="DEVELOPER_NAME">[Developer Name (TBD)]</span>
+        </p>
+      </header>
+
+      <div class="callout green">
+        <p>
+          <strong>Summary:</strong> Carvo requires no account, contains no ads, and integrates no analytics or tracking SDKs.
+          The Android app does not request the <code>INTERNET</code> permission and never automatically transmits sensor logs,
+          location data, heart rate measurements, or Health Connect data to the developer or any third party.
+        </p>
+      </div>
+
+      <h2>1. Scope and Developer Information</h2>
+      <p>
+        This Privacy Policy explains how <span class="placeholder" data-placeholder="DEVELOPER_NAME">[Developer Name (TBD)]</span>
+        ("the Developer") handles information in the Android application <strong>Carvo</strong>
+        (package name: <code>io.github.eno314.carvo</code>), this official website, and the browser-based
+        Carvo 3D Ghost Comparison Viewer (collectively, "the Service").
+      </p>
+
+      <h2>2. Core Privacy Principles</h2>
+      <ul>
+        <li>No data is transmitted to, stored on, or tracked by any developer-operated server.</li>
+        <li>No account creation or sign-in is required.</li>
+        <li>No advertising SDKs, third-party analytics SDKs, or remote crash-reporting SDKs are included.</li>
+        <li>The Android app does not declare or use <code>android.permission.INTERNET</code>.</li>
+      </ul>
+
+      <h2>3. Data Processed On-Device and Purposes</h2>
+      <p>Carvo processes the following categories of data locally on your device when you use the corresponding features:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Data Category</th>
+              <th>Permissions / APIs</th>
+              <th>Purpose</th>
+              <th>Local Storage Format</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Motion &amp; Environment Sensors<br>(IMU &amp; Barometer)</td>
+              <td>Android standard sensor APIs<br>(no runtime permission)</td>
+              <td>Record and compute riding orientation, acceleration, angular velocity, gravity, felt G, roll ratios, and relative altitude</td>
+              <td><code>imu.csv</code><br><code>baro.csv</code><br><code>summary.json</code></td>
+            </tr>
+            <tr>
+              <td>Location (GPS)</td>
+              <td><code>ACCESS_FINE_LOCATION</code><br><code>ACCESS_COARSE_LOCATION</code><br><code>FOREGROUND_SERVICE_LOCATION</code></td>
+              <td>Record speed, distance, elevation, and track coordinates only while a foreground recording session is active</td>
+              <td><code>gps.csv</code><br><code>track.gpx</code> / <code>track.kml</code> (on export)</td>
+            </tr>
+            <tr>
+              <td>Bluetooth Heart Rate (Optional)</td>
+              <td><code>BLUETOOTH_SCAN</code> (<code>neverForLocation</code>)<br><code>BLUETOOTH_CONNECT</code><br><code>FOREGROUND_SERVICE_CONNECTED_DEVICE</code></td>
+              <td>Record heart rate from a user-selected BLE heart rate sensor (<code>0x180D</code>)</td>
+              <td><code>hr.csv</code><br><code>summary.json</code></td>
+            </tr>
+            <tr>
+              <td>Health Connect Data<br>(Optional, Read-Only)</td>
+              <td><code>READ_SLEEP</code><br><code>READ_RESTING_HEART_RATE</code><br><code>READ_HEART_RATE_VARIABILITY</code><br><code>READ_HEART_RATE</code></td>
+              <td>Bundle recent recovery context and fill heart rate gaps for sessions without a BLE strap exclusively during user-initiated export</td>
+              <td><code>health_context.json</code> (generated on export only)</td>
+            </tr>
+            <tr>
+              <td>Notes, Markers &amp; Preferences</td>
+              <td>App-private storage only</td>
+              <td>Store user-entered session/daily notes, timestamp markers, and recording preferences</td>
+              <td><code>markers.csv</code> / <code>note.md</code> / <code>daily_notes/</code> / SharedPreferences</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>3.1 Location Data</h3>
+      <ul>
+        <li>Carvo does not request <code>ACCESS_BACKGROUND_LOCATION</code>. GPS updates run solely inside a foreground service with an ongoing notification while you are recording.</li>
+        <li>If location permission is denied or GPS is unavailable (such as indoors or under cover), Carvo continues recording IMU data without crashing or stopping.</li>
+      </ul>
+
+      <h3>3.2 Bluetooth (BLE Heart Rate Sensor)</h3>
+      <ul>
+        <li><code>BLUETOOTH_SCAN</code> is declared with <code>neverForLocation</code> and is never used to infer physical location.</li>
+        <li>Pairing a heart rate sensor is completely optional and does not affect standard IMU, GPS, or barometer recording.</li>
+      </ul>
+
+      <h3>3.3 Health Connect Data (Limited Use Compliance)</h3>
+      <p>
+        Only when explicitly granted by the user, Carvo reads the following Health Connect records in
+        <strong>read-only</strong> mode:
+      </p>
+      <ul>
+        <li><strong>Sleep</strong>: sleep session summaries from the past 30 days</li>
+        <li><strong>Resting Heart Rate</strong>: resting heart rate records from the past 30 days</li>
+        <li><strong>Heart Rate Variability (HRV / RMSSD)</strong>: HRV records from the past 30 days</li>
+        <li><strong>Heart Rate</strong>: timestamp-matched heart rate fallback for sessions recorded without a BLE sensor</li>
+      </ul>
+      <p>
+        These records are used exclusively to generate a local <code>health_context.json</code> file when the user
+        explicitly exports a session (ZIP, direct file share, or SAF folder export). Carvo never writes data back to
+        Health Connect.
+      </p>
+      <div class="callout">
+        <p>
+          <strong>Health Connect Permissions Policy (Limited Use):</strong>
+          The use of information received from Health Connect (and any transfer to another app initiated by the user)
+          will adhere to the Google Play Health Connect Permissions Policy, including the Limited Use requirements.
+          Carvo never sends Health Connect data to developer servers, never uses it for advertising or marketing,
+          and never sells or transfers it to data brokers or third parties.
+        </p>
+      </div>
+
+      <h2>4. Data Storage, Backup Exclusion &amp; Deletion</h2>
+      <ul>
+        <li>All session files and settings are stored strictly inside the app's private storage directory (<code>filesDir</code> and SharedPreferences).</li>
+        <li>Android cloud backups and device-to-device transfers are explicitly excluded via <code>data_extraction_rules.xml</code> to prevent unintended cloud copies and backup size issues.</li>
+        <li>You can delete individual sessions or notes inside the app, or remove all app data by uninstalling Carvo.</li>
+      </ul>
+
+      <h2>5. User-Initiated Exports &amp; External Sharing</h2>
+      <p>
+        Carvo allows you to explicitly export ZIP, CSV, JSON, GPX, or KML files to a folder chosen via the Storage Access Framework (SAF)
+        or share them through the Android ShareSheet.
+      </p>
+      <div class="callout amber">
+        <p>
+          <strong>Before sharing exported files:</strong>
+          <code>gps.csv</code>, <code>track.gpx</code>, and <code>track.kml</code> may contain <strong>latitude and longitude coordinates</strong>
+          (including locations near your home or local spots), and <code>health_context.json</code> contains <strong>sleep, heart rate, and HRV data</strong>.
+          Sharing files with external services (such as Google Drive, Gemini, map apps, or social media) is entirely at your discretion
+          and is governed by each third-party service's own privacy policy.
+        </p>
+      </div>
+
+      <h2>6. Web Viewer (3D Ghost Comparison Viewer)</h2>
+      <p>
+        The Carvo 3D Ghost Comparison Viewer hosted on this site is designed to run entirely client-side inside your browser.
+        Files you open or drop into the viewer (<code>imu.csv</code>, <code>summary.json</code>, <code>ai_bundle.json</code>)
+        are processed solely in browser memory and are never uploaded to or stored on any server.
+      </p>
+      <p>
+        This website is statically hosted on GitHub Pages. Standard server access logs (such as IP address) may be processed
+        by GitHub when serving web pages. For details, please refer to the
+        <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub General Privacy Statement</a>.
+      </p>
+
+      <h2>7. Children's Privacy</h2>
+      <p>
+        The Service is not directed to children under 13 years of age, and the Developer does not knowingly collect personal information from children under 13.
+      </p>
+
+      <h2>8. Changes to This Policy</h2>
+      <p>
+        This Privacy Policy may be updated to reflect new features, legal requirements, or store policy updates.
+        Revised versions will be posted on this page and take effect upon updating the effective date above.
+      </p>
+
+      <h2>9. Contact</h2>
+      <p>If you have questions about this Privacy Policy or how data is handled, please contact:</p>
+      <ul>
+        <li>Developer: <span class="placeholder" data-placeholder="DEVELOPER_NAME">[Developer Name (TBD)]</span></li>
+        <li>Email: <span class="placeholder" data-placeholder="CONTACT_EMAIL">[Contact Email (TBD)]</span></li>
+      </ul>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>© <span class="placeholder" data-placeholder="DEVELOPER_NAME">[Developer Name (TBD)]</span> · Carvo</div>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="./">Privacy Policy</a>
+        <a href="../terms/">Terms of Use</a>
+        <a href="../support/">Support</a>
+        <a href="../../privacy/" hreflang="ja">日本語</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

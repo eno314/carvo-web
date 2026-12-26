@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Support &amp; FAQ | Carvo</title>
+  <meta name="description" content="Usage guide, troubleshooting, and closed testing information for Carvo.">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../">
+        <img src="../../assets/favicon.svg" alt="" width="30" height="30">
+        <span>Carvo</span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="../">Home</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../terms/">Terms</a>
+        <a href="./" aria-current="page">Support</a>
+        <a href="../../viewer/">3D Viewer</a>
+        <a class="lang-switch" href="../../support/" hreflang="ja">JA</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <article class="prose">
+      <header class="page-header">
+        <span class="badge">Support &amp; FAQ</span>
+        <h1>Support &amp; FAQ</h1>
+        <p class="page-meta">
+          Usage guide, troubleshooting notes, and closed testing information for Carvo.
+        </p>
+      </header>
+
+      <h2>For Closed Testing Participants</h2>
+      <div class="callout">
+        <p>
+          Thank you for joining the Google Play closed test!
+          Please keep the app installed and try it over at least 14 consecutive days.
+          Share any bugs, usability notes, or feature ideas through the feedback channel below.
+        </p>
+        <p>
+          Feedback Channel: <span class="placeholder" data-placeholder="FEEDBACK_FORM_URL">[Feedback / Contact Form URL (Optional)]</span>
+        </p>
+      </div>
+
+      <h2>Frequently Asked Questions</h2>
+
+      <div class="faq-item">
+        <h3>Q. Are my recorded logs uploaded to any server?</h3>
+        <p>
+          No. Carvo is 100% local-only and does not even request the <code>INTERNET</code> permission.
+          All logs stay inside app-private storage unless you explicitly export or share them.
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. Can I use Carvo indoors or without granting location permission?</h3>
+        <p>
+          Yes. If GPS is unavailable or location permission is denied, Carvo falls back to IMU-only recording
+          without crashing. Grant precise location permission only if you want speed, distance, and GPX/KML tracks.
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. Does recording keep running with the screen turned off?</h3>
+        <p>
+          Yes. Carvo uses a foreground service with an ongoing notification and wake lock so you can keep your phone
+          in a pocket or waist pouch. If your device aggressively kills background apps, set battery usage for Carvo to "Unrestricted."
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. Are a BLE heart rate sensor or Health Connect required?</h3>
+        <p>
+          No, both are strictly optional. Core IMU, GPS, barometer logging, instant lift review, and export work without them.
+          Health Connect is read-only and only read to generate <code>health_context.json</code> during user-initiated export.
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. What should I be careful about when sharing exported files?</h3>
+        <p>
+          <code>gps.csv</code>, <code>track.gpx</code>, and <code>track.kml</code> contain latitude and longitude coordinates,
+          and <code>health_context.json</code> contains sleep, heart rate, and HRV data. Be mindful when sharing sessions recorded
+          near your home with external AI services or social media.
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. How do I back up or delete my sessions?</h3>
+        <p>
+          Sessions are excluded from Android automatic cloud backups. To keep backups, use SAF external folder export
+          or ZIP share from the History screen. Delete sessions inside the app or uninstall Carvo to remove all stored data.
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. When will the 3D Ghost Comparison Viewer be available?</h3>
+        <p>
+          A Phase 1 preview scaffold is live now, designed to compare <code>imu.csv</code>, <code>summary.json</code>,
+          and <code>ai_bundle.json</code> entirely inside your browser. <a href="../../viewer/">Open the viewer preview →</a>
+        </p>
+      </div>
+
+      <h2>Contact</h2>
+      <p>For questions or bug reports, please reach out to:</p>
+      <ul>
+        <li>Developer: <span class="placeholder" data-placeholder="DEVELOPER_NAME">[Developer Name (TBD)]</span></li>
+        <li>Email: <span class="placeholder" data-placeholder="CONTACT_EMAIL">[Contact Email (TBD)]</span></li>
+        <li>Related Docs: <a href="../privacy/">Privacy Policy</a> / <a href="../terms/">Terms of Use</a></li>
+      </ul>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>© <span class="placeholder" data-placeholder="DEVELOPER_NAME">[Developer Name (TBD)]</span> · Carvo</div>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="../privacy/">Privacy Policy</a>
+        <a href="../terms/">Terms of Use</a>
+        <a href="./">Support</a>
+        <a href="../../support/" hreflang="ja">日本語</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

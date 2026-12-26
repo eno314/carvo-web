@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Carvo">
+  <rect width="64" height="64" rx="14" fill="#0B0E11"/>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#22D3EE" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M44 19.5C40.4 16.6 35.8 15 30.8 15C20.4 15 13 22.4 13 32C13 41.6 20.4 49 30.8 49C36.2 49 41.2 47.1 45 43.7"
+        fill="none" stroke="#22D3EE" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M22 39C28.5 34.5 38.5 29.5 51 25"
+        fill="none" stroke="#F0F6FC" stroke-width="3.5" stroke-linecap="round" stroke-opacity="0.9"/>
+  <circle cx="49" cy="25.5" r="3" fill="#22D3EE"/>
+</svg>

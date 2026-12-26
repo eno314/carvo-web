@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>サポート・よくある質問 | Carvo</title>
+  <meta name="description" content="Carvoの使い方、GPSなし記録、BLE心拍、Health Connect、クローズドテスト参加者向け案内。">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へスキップ</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../">
+        <img src="../assets/favicon.svg" alt="" width="30" height="30">
+        <span>Carvo</span>
+      </a>
+      <nav class="nav" aria-label="メインナビゲーション">
+        <a href="../">トップ</a>
+        <a href="../privacy/">プライバシー</a>
+        <a href="../terms/">利用規約</a>
+        <a href="./" aria-current="page">サポート</a>
+        <a href="../viewer/">3D ビューア</a>
+        <a class="lang-switch" href="../en/support/" hreflang="en">EN</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <article class="prose">
+      <header class="page-header">
+        <span class="badge">Support &amp; FAQ</span>
+        <h1>サポート・よくある質問</h1>
+        <p class="page-meta">
+          Carvo の利用方法、トラブルシューティング、クローズドテストに関する案内ページです。
+        </p>
+      </header>
+
+      <h2>クローズドテスト参加者の方へ</h2>
+      <div class="callout">
+        <p>
+          Google Play のクローズドテストにご協力ありがとうございます。
+          テスト期間中（14 日間以上）は、アプリをインストールした状態で通常通りお試しいただき、
+          気づいた点や不具合・改善要望を下記の窓口までお寄せください。
+        </p>
+        <p>
+          フィードバック窓口：<span class="placeholder" data-placeholder="FEEDBACK_FORM_URL">[問い合わせ・フィードバック窓口URL（任意）]</span>
+        </p>
+      </div>
+
+      <h2>よくある質問（FAQ）</h2>
+
+      <div class="faq-item">
+        <h3>Q. 記録したデータは外部サーバーに送られますか？</h3>
+        <p>
+          いいえ。Carvo は完全ローカル完結型アプリであり、<code>INTERNET</code> 権限も持っていません。
+          すべてのデータは端末内のアプリ専用領域にのみ保存され、ユーザーが明示的にエクスポート／共有操作をしたときだけ他アプリへ渡されます。
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. GPS が届かない屋内・公園や、位置情報権限をオフにしても使えますか？</h3>
+        <p>
+          はい。位置情報権限を拒否した場合や GPS 未測位の状態でも、IMU（加速度・角速度・姿勢）単独で記録を継続できます。
+          速度・距離・軌跡（GPX / KML）も記録したい場合は、位置情報権限（正確な位置情報）を許可してください。
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. 画面をオフにしてポケットや腰ポーチに入れても記録されますか？</h3>
+        <p>
+          はい。記録中は常駐通知付きのフォアグラウンドサービスとして動作し、画面スリープ中も記録を継続します。
+          端末側の省電力設定で Carvo が制限されていると記録が途切れる場合があるため、必要に応じてバッテリー設定を「制限なし」にしてください。
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. BLE 心拍センサーや Health Connect の連携は必須ですか？</h3>
+        <p>
+          いいえ、どちらも任意機能です。連携しない場合も IMU / GPS / 気圧計の記録およびクイック振り返り・エクスポート機能はすべて利用できます。
+          Health Connect は読み取り専用で利用し、エクスポート時にのみ <code>health_context.json</code> をローカル生成します。
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. エクスポートしたファイルを共有するときの注意点はありますか？</h3>
+        <p>
+          <code>gps.csv</code>・<code>track.gpx</code>・<code>track.kml</code> には緯度・経度が含まれます。
+          自宅周辺でサーフスケートを記録したログなどを外部の AI サービスや SNS に共有する際はご注意ください。
+          また、<code>health_context.json</code> には睡眠・心拍・HRV 情報が含まれます。
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. データのバックアップや削除はどうすればいいですか？</h3>
+        <p>
+          端末容量やプライバシー配慮のため、Android の自動クラウドバックアップからは除外しています。
+          残しておきたいセッションは、履歴画面から外部フォルダ保存（SAF）または ZIP 共有でバックアップしてください。
+          削除はアプリ内の削除ボタン、またはアプリのアンインストールで行えます。
+        </p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Q. 3D ゴースト比較ビューアはいつ使えますか？</h3>
+        <p>
+          現在、ブラウザ完結で <code>imu.csv</code> / <code>summary.json</code> / <code>ai_bundle.json</code> を重ね合わせて比較できる Phase 1 の土台を公開中です。
+          順次機能を追加予定です。<a href="../viewer/">3D ビューアページへ →</a>
+        </p>
+      </div>
+
+      <h2>お問い合わせ</h2>
+      <p>解決しない問題や不具合のご報告は、以下の連絡先までお知らせください。</p>
+      <ul>
+        <li>開発者名：<span class="placeholder" data-placeholder="DEVELOPER_NAME">[開発者名（確定後に差し替え）]</span></li>
+        <li>メールアドレス：<span class="placeholder" data-placeholder="CONTACT_EMAIL">[連絡先メールアドレス（確定後に差し替え）]</span></li>
+        <li>関連ドキュメント：<a href="../privacy/">プライバシーポリシー</a> / <a href="../terms/">利用規約・免責事項</a></li>
+      </ul>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>© <span class="placeholder" data-placeholder="DEVELOPER_NAME">[開発者名（確定後に差し替え）]</span> · Carvo</div>
+      <div class="footer-links">
+        <a href="../">トップ</a>
+        <a href="../privacy/">プライバシーポリシー</a>
+        <a href="../terms/">利用規約</a>
+        <a href="./">サポート</a>
+        <a href="../en/support/" hreflang="en">English</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

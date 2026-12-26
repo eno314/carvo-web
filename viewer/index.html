@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carvo 3D Ghost Form Comparison Viewer (Preview)</title>
+  <meta name="description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア（開発中）。">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+</head>
+<body>
+  <header class="viewer-header">
+    <a class="brand" href="../">
+      <img src="../assets/favicon.svg" alt="" width="28" height="28">
+      <span>Carvo 3D Viewer</span>
+    </a>
+    <nav class="viewer-nav" aria-label="Viewer navigation">
+      <a href="../">トップ / Home</a>
+      <a href="../privacy/">プライバシー / Privacy</a>
+      <a href="../terms/">利用規約 / Terms</a>
+    </nav>
+  </header>
+
+  <main class="viewer-main">
+    <div id="canvas-container" class="canvas-container" aria-label="3D form comparison viewport"></div>
+
+    <aside class="overlay-card" aria-live="polite">
+      <span class="status-pill">Phase 1 準備中 / Coming Soon</span>
+      <h1>3D ゴースト比較ビューア</h1>
+      <p class="overlay-desc">
+        腰 1 点 IMU センサーの実測範囲に忠実な「ボード＋腰プレート＋荷重リング」モデルで、
+        通常スタンスとスイッチ、または過去ランを重ね合わせてスロー比較する Web ツール（Issue #58）の土台です。
+      </p>
+
+      <div class="dropzone-preview" aria-disabled="true">
+        <strong>対応予定ファイル（ドロップ機能は Phase 1 で実装）</strong>
+        <div class="file-chips">
+          <code>imu.csv</code>
+          <code>summary.json</code>
+          <code>ai_bundle.json</code>
+        </div>
+        <p class="local-note">
+          🔒 読み込んだファイルはすべてブラウザメモリ内のみで処理され、外部サーバーへ送信されません。
+        </p>
+      </div>
+
+      <div id="webgl-status" class="webgl-status" role="status">
+        プレビューアニメーション表示中（WebGL）
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
