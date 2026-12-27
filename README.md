@@ -12,7 +12,7 @@ GitHub Pages（`https://eno314.github.io/carvo-web/`）で以下の 2 層構成�
 | `site/privacy/` / `site/en/privacy/` | プライバシーポリシー（日英、Health Connect Limited Use 準拠） |
 | `site/terms/` / `site/en/terms/` | 利用規約・免責事項（日英） |
 | `site/support/` / `site/en/support/` | サポート・FAQ・クローズドテスト案内（日英） |
-| `viewer/` | 3D ゴースト比較ビューア（Vite + TypeScript + Three.js、`Carvo#58` 土台） |
+| `viewer/` | 3D ゴースト比較ビューア（Vite + TypeScript + Three.js、`carvo-web#3` 土台） |
 | `scripts/assemble-dist.mjs` | `site/` と `viewer/dist/` を `dist/` に統合し、必須ファイルを検証するスクリプト |
 
 ## ローカル開発・ビルド

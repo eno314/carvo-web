@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Browser-only 3D Ghost Form Comparison Viewer for Carvo IMU logs (Issue #58 scaffold).",
+  "description": "Browser-only 3D Ghost Form Comparison Viewer for Carvo IMU logs (carvo-web#3 scaffold).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
