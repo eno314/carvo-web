@@ -5,14 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Carvo 3D Ghost Form Comparison Viewer (Preview)</title>
   <meta name="description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア（開発中）。">
-  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/app-icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Carvo">
+  <meta property="og:title" content="Carvo 3D Ghost Form Comparison Viewer (Preview)">
+  <meta property="og:description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア（開発中）。">
+  <meta property="og:url" content="https://eno314.github.io/carvo-web/viewer/">
+  <meta property="og:image" content="https://eno314.github.io/carvo-web/assets/og-image.png">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="500">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Carvo 3D Ghost Form Comparison Viewer (Preview)">
+  <meta name="twitter:description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア（開発中）。">
+  <meta name="twitter:image" content="https://eno314.github.io/carvo-web/assets/og-image.png">
 </head>
 <body>
   <a class="skip-link" href="#main">本文へスキップ</a>
 
   <header class="viewer-header">
     <a class="brand" href="../">
-      <img src="../assets/favicon.svg" alt="" width="28" height="28">
+      <img src="../assets/app-icon-192.png" alt="" width="28" height="28">
       <span>Carvo 3D Viewer</span>
     </a>
     <nav class="viewer-nav" aria-label="Viewer navigation">
@@ -30,7 +44,7 @@
       <h1>3D ゴースト比較ビューア</h1>
       <p class="overlay-desc">
         腰 1 点 IMU センサーの実測範囲に忠実な「ボード＋腰プレート＋荷重リング」モデルで、
-        通常スタンスとスイッチ、または過去ランを重ね合わせてスロー比較する Web ツール（Issue #58）の土台です。
+        通常スタンスとスイッチ、または過去ランを重ね合わせてスロー比較する Web ツール（<a href="https://github.com/eno314/carvo-web/issues/3" target="_blank" rel="noopener noreferrer">carvo-web#3</a>）の土台です。
       </p>
 
       <div class="dropzone-preview" aria-disabled="true">

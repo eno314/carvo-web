@@ -40,11 +40,11 @@ node scripts/assemble-dist.mjs
 
 公開前に以下の `data-placeholder` 箇所を確定した情報へ差し替えてください。
 
-- [ ] `DEVELOPER_NAME` — 確定した開発者名（Play Console の表示名と一致させる）
-- [ ] `CONTACT_EMAIL` — 公開問い合わせ用メールアドレス
-- [ ] `EFFECTIVE_DATE` — 制定日 / 最終改定日
-- [ ] `PLAY_STORE_URL` — Google Play ストア公開 URL（公開後）
-- [ ] `FEEDBACK_FORM_URL` — クローズドテスト・フィードバック窓口 URL（任意）
+- [x] `DEVELOPER_NAME` — 確定した開発者名（`eno314 / Muramu`、Play Console の表示名と一致させる）
+- [x] `CONTACT_EMAIL` — 公開問い合わせ用メールアドレス（`eno314.muramu.dev@gmail.com`）
+- [x] `EFFECTIVE_DATE` — 制定日 / 最終改定日（`2026年12月27日` / `2026-12-27`）
+- [ ] `PLAY_STORE_URL` — 現在は「Google Play 公開準備中」表示（プレースホルダー解除済み）。一般公開後にストア URL のリンクへ差し替え
+- [x] `FEEDBACK_FORM_URL` — クローズドテスト・フィードバック窓口（公開連絡先メールへの `mailto:` リンクを案内）
 
 残っているプレースホルダーは以下のコマンドで確認できます：
 
