@@ -7,6 +7,12 @@ interface CarvoPreviewRig {
   loadRing: THREE.Mesh;
 }
 
+const STATUS_ANIMATING = 'プレビューアニメーション表示中（WebGL）';
+const STATUS_REDUCED_MOTION = 'プレビュー表示中（モーション軽減設定により静止表示）';
+const STATUS_CONTEXT_LOST = 'WebGL コンテキストが一時中断されました。復帰を待機しています。';
+const STATUS_INIT_FAILED =
+  'WebGL を初期化できませんでした。対応ブラウザまたはハードウェアアクセラレーション設定をご確認ください。';
+
 function createRiderRig(color: number, opacity: number, wireframe: boolean): CarvoPreviewRig {
   const root = new THREE.Group();
 
@@ -80,6 +86,24 @@ function createRiderRig(color: number, opacity: number, wireframe: boolean): Car
   return { root, waistPlate, loadRing };
 }
 
+function applyPreviewPose(primaryRig: CarvoPreviewRig, ghostRig: CarvoPreviewRig, t: number): void {
+  // Gentle carving bank preview for primary run
+  const primaryBank = Math.sin(t * 1.15) * 0.42;
+  const primaryLoad = 0.85 + Math.abs(Math.sin(t * 1.15)) * 0.45;
+  primaryRig.root.rotation.z = primaryBank;
+  primaryRig.root.position.y = -Math.abs(Math.sin(t * 1.15)) * 0.06;
+  primaryRig.waistPlate.rotation.y = Math.sin(t * 1.15 - 0.25) * 0.28;
+  primaryRig.loadRing.scale.setScalar(primaryLoad);
+
+  // Phase-shifted ghost comparison preview
+  const ghostBank = Math.sin(t * 1.15 - 0.45) * 0.36;
+  const ghostLoad = 0.85 + Math.abs(Math.sin(t * 1.15 - 0.45)) * 0.35;
+  ghostRig.root.rotation.z = ghostBank;
+  ghostRig.root.position.y = -Math.abs(Math.sin(t * 1.15 - 0.45)) * 0.04;
+  ghostRig.waistPlate.rotation.y = Math.sin(t * 1.15 - 0.7) * 0.2;
+  ghostRig.loadRing.scale.setScalar(ghostLoad);
+}
+
 function showFallback(container: HTMLElement, statusEl: HTMLElement | null, message: string): void {
   const fallback = document.createElement('div');
   fallback.className = 'canvas-fallback';
@@ -99,28 +123,22 @@ function initViewer(): void {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   } catch {
-    showFallback(
-      container,
-      statusEl,
-      'WebGL を初期化できませんでした。対応ブラウザまたはハードウェアアクセラレーション設定をご確認ください。',
-    );
+    showFallback(container, statusEl, STATUS_INIT_FAILED);
     return;
   }
 
+  const initialWidth = Math.max(container.clientWidth, 1);
+  const initialHeight = Math.max(container.clientHeight, 1);
+
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x0b0e11, 1);
-  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setSize(initialWidth, initialHeight);
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0b0e11, 6, 16);
 
-  const camera = new THREE.PerspectiveCamera(
-    45,
-    Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1),
-    0.1,
-    100,
-  );
+  const camera = new THREE.PerspectiveCamera(45, initialWidth / initialHeight, 0.1, 100);
   camera.position.set(2.3, 1.9, 3.3);
   camera.lookAt(0, 0.55, 0);
 
@@ -143,40 +161,110 @@ function initViewer(): void {
   scene.add(primaryRig.root);
   scene.add(ghostRig.root);
 
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let rafId: number | null = null;
+  let elapsedSec = 0.75;
+  let lastFrameMs: number | null = null;
+  let contextLost = false;
+
+  const setStatus = (message: string): void => {
+    if (statusEl) {
+      statusEl.textContent = message;
+    }
+  };
+
+  const renderStaticFrame = (): void => {
+    if (contextLost) return;
+    applyPreviewPose(primaryRig, ghostRig, elapsedSec);
+    renderer.render(scene, camera);
+  };
+
+  const stopLoop = (): void => {
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastFrameMs = null;
+  };
+
+  const step = (nowMs: number): void => {
+    if (contextLost || document.hidden || reducedMotionQuery.matches) {
+      stopLoop();
+      return;
+    }
+    if (lastFrameMs !== null) {
+      elapsedSec += Math.min((nowMs - lastFrameMs) / 1000, 0.1);
+    }
+    lastFrameMs = nowMs;
+    applyPreviewPose(primaryRig, ghostRig, elapsedSec);
+    renderer.render(scene, camera);
+    rafId = window.requestAnimationFrame(step);
+  };
+
+  const syncPlayback = (): void => {
+    if (contextLost) {
+      stopLoop();
+      setStatus(STATUS_CONTEXT_LOST);
+      return;
+    }
+    if (reducedMotionQuery.matches) {
+      stopLoop();
+      renderStaticFrame();
+      setStatus(STATUS_REDUCED_MOTION);
+      return;
+    }
+    setStatus(STATUS_ANIMATING);
+    if (document.hidden) {
+      stopLoop();
+      return;
+    }
+    if (rafId === null) {
+      rafId = window.requestAnimationFrame(step);
+    }
+  };
+
   const handleResize = (): void => {
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height);
+    if (reducedMotionQuery.matches || document.hidden) {
+      renderStaticFrame();
+    }
   };
+
+  const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+  resizeObserver?.observe(container);
   window.addEventListener('resize', handleResize);
+  document.addEventListener('visibilitychange', syncPlayback);
+  reducedMotionQuery.addEventListener('change', syncPlayback);
 
-  const clock = new THREE.Clock();
-  const animate = (): void => {
-    const t = clock.getElapsedTime();
-
-    // Gentle carving bank preview for primary run
-    const primaryBank = Math.sin(t * 1.15) * 0.42;
-    const primaryLoad = 0.85 + Math.abs(Math.sin(t * 1.15)) * 0.45;
-    primaryRig.root.rotation.z = primaryBank;
-    primaryRig.root.position.y = -Math.abs(Math.sin(t * 1.15)) * 0.06;
-    primaryRig.waistPlate.rotation.y = Math.sin(t * 1.15 - 0.25) * 0.28;
-    primaryRig.loadRing.scale.setScalar(primaryLoad);
-
-    // Phase-shifted ghost comparison preview
-    const ghostBank = Math.sin(t * 1.15 - 0.45) * 0.36;
-    const ghostLoad = 0.85 + Math.abs(Math.sin(t * 1.15 - 0.45)) * 0.35;
-    ghostRig.root.rotation.z = ghostBank;
-    ghostRig.root.position.y = -Math.abs(Math.sin(t * 1.15 - 0.45)) * 0.04;
-    ghostRig.waistPlate.rotation.y = Math.sin(t * 1.15 - 0.7) * 0.2;
-    ghostRig.loadRing.scale.setScalar(ghostLoad);
-
-    renderer.render(scene, camera);
-    window.requestAnimationFrame(animate);
+  const handleContextLost = (event: Event): void => {
+    event.preventDefault();
+    contextLost = true;
+    syncPlayback();
   };
+  const handleContextRestored = (): void => {
+    contextLost = false;
+    syncPlayback();
+  };
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
+  renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
 
-  animate();
+  const cleanup = (): void => {
+    stopLoop();
+    resizeObserver?.disconnect();
+    window.removeEventListener('resize', handleResize);
+    document.removeEventListener('visibilitychange', syncPlayback);
+    reducedMotionQuery.removeEventListener('change', syncPlayback);
+    renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
+    renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
+    renderer.dispose();
+  };
+  window.addEventListener('pagehide', cleanup, { once: true });
+
+  syncPlayback();
 }
 
 initViewer();

@@ -8,6 +8,8 @@
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 </head>
 <body>
+  <a class="skip-link" href="#main">本文へスキップ</a>
+
   <header class="viewer-header">
     <a class="brand" href="../">
       <img src="../assets/favicon.svg" alt="" width="28" height="28">
@@ -20,10 +22,10 @@
     </nav>
   </header>
 
-  <main class="viewer-main">
+  <main id="main" class="viewer-main">
     <div id="canvas-container" class="canvas-container" aria-label="3D form comparison viewport"></div>
 
-    <aside class="overlay-card" aria-live="polite">
+    <aside class="overlay-card">
       <span class="status-pill">Phase 1 準備中 / Coming Soon</span>
       <h1>3D ゴースト比較ビューア</h1>
       <p class="overlay-desc">
@@ -43,7 +45,7 @@
         </p>
       </div>
 
-      <div id="webgl-status" class="webgl-status" role="status">
+      <div id="webgl-status" class="webgl-status" role="status" aria-live="polite">
         プレビューアニメーション表示中（WebGL）
       </div>
     </aside>
