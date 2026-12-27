@@ -78,6 +78,14 @@ button:focus-visible {
   text-decoration: none;
 }
 
+.brand img {
+  width: 28px;
+  height: 28px;
+  display: block;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
 .viewer-nav {
   display: flex;
   flex-wrap: wrap;
@@ -159,6 +167,15 @@ button:focus-visible {
   font-size: 0.86rem;
   line-height: 1.55;
   color: var(--text-secondary);
+}
+
+.overlay-desc a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.overlay-desc a:hover {
+  text-decoration: underline;
 }
 
 .dropzone-preview {

@@ -5,7 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Carvo — Snowboard &amp; Surfskate Ride Logger</title>
   <meta name="description" content="A local-only Android sensor logger for snowboard and surfskate runs. Capture 50Hz IMU, GPS, barometer, and heart rate data for instant lift reviews and AI-assisted coaching.">
-  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/app-icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Carvo">
+  <meta property="og:title" content="Carvo — Snowboard &amp; Surfskate Ride Logger">
+  <meta property="og:description" content="A local-only Android sensor logger for snowboard and surfskate runs. Capture 50Hz IMU, GPS, barometer, and heart rate data for instant lift reviews and AI-assisted coaching.">
+  <meta property="og:url" content="https://eno314.github.io/carvo-web/en/">
+  <meta property="og:image" content="https://eno314.github.io/carvo-web/assets/og-image.png">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="500">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Carvo — Snowboard &amp; Surfskate Ride Logger">
+  <meta name="twitter:description" content="A local-only Android sensor logger for snowboard and surfskate runs. Capture 50Hz IMU, GPS, barometer, and heart rate data for instant lift reviews and AI-assisted coaching.">
+  <meta name="twitter:image" content="https://eno314.github.io/carvo-web/assets/og-image.png">
   <link rel="stylesheet" href="../assets/styles.css">
 </head>
 <body>
@@ -14,7 +28,7 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="./">
-        <img src="../assets/favicon.svg" alt="" width="30" height="30">
+        <img src="../assets/app-icon-192.png" alt="" width="30" height="30">
         <span>Carvo</span>
       </a>
       <nav class="nav" aria-label="Main navigation">
@@ -44,7 +58,45 @@
       <div class="cta-row">
         <a class="btn btn-primary" href="../viewer/">3D Ghost Comparison Viewer (Preview)</a>
         <a class="btn btn-secondary" href="./support/">Guide &amp; Closed Testing</a>
-        <span class="placeholder" data-placeholder="PLAY_STORE_URL">[Google Play link coming soon]</span>
+        <!-- Replace with Google Play store link button once published -->
+        <span class="store-status">Coming Soon on Google Play</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>App Screenshots</h2>
+      <p class="section-note">Initial release UI is in Japanese; English UI localization is planned.</p>
+      <div class="screenshots-grid">
+        <figure class="screenshot-card">
+          <a class="screenshot-link" href="../assets/screenshots/01-record-standby.webp" target="_blank" rel="noopener noreferrer">
+            <img src="../assets/screenshots/01-record-standby.webp" alt="Carvo standby and sensor setup screen showing activity, mount position, sampling rate, and 3-second calibration" width="720" height="1280" loading="lazy">
+          </a>
+          <figcaption>Standby &amp; Sensor Setup</figcaption>
+        </figure>
+        <figure class="screenshot-card">
+          <a class="screenshot-link" href="../assets/screenshots/02-session-detail.webp" target="_blank" rel="noopener noreferrer">
+            <img src="../assets/screenshots/02-session-detail.webp" alt="Carvo session detail screen with peak G, max speed, elevation change, heart rate, and left/right roll balance" width="720" height="1280" loading="lazy">
+          </a>
+          <figcaption>Session Detail &amp; L/R Balance</figcaption>
+        </figure>
+        <figure class="screenshot-card">
+          <a class="screenshot-link" href="../assets/screenshots/03-recording-live.webp" target="_blank" rel="noopener noreferrer">
+            <img src="../assets/screenshots/03-recording-live.webp" alt="Carvo live recording screen with large MARK button and press-and-hold STOP button" width="720" height="1280" loading="lazy">
+          </a>
+          <figcaption>Live Recording (MARK / STOP)</figcaption>
+        </figure>
+        <figure class="screenshot-card">
+          <a class="screenshot-link" href="../assets/screenshots/04-history-list.webp" target="_blank" rel="noopener noreferrer">
+            <img src="../assets/screenshots/04-history-list.webp" alt="Carvo history list screen grouped by date with export status badges" width="720" height="1280" loading="lazy">
+          </a>
+          <figcaption>History &amp; Daily Grouping</figcaption>
+        </figure>
+        <figure class="screenshot-card">
+          <a class="screenshot-link" href="../assets/screenshots/05-quick-review.webp" target="_blank" rel="noopener noreferrer">
+            <img src="../assets/screenshots/05-quick-review.webp" alt="Carvo instant lift quick review sheet showing previous-run deltas and left/right balance" width="720" height="1280" loading="lazy">
+          </a>
+          <figcaption>Instant Lift Quick Review</figcaption>
+        </figure>
       </div>
     </section>
 
@@ -133,7 +185,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <div>© <span class="placeholder" data-placeholder="DEVELOPER_NAME">[Developer Name (TBD)]</span> · Carvo</div>
+      <div>© 2026 eno314 / Muramu · Carvo</div>
       <div class="footer-links">
         <a href="./privacy/">Privacy Policy</a>
         <a href="./terms/">Terms of Use</a>

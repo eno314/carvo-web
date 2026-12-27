@@ -24,7 +24,15 @@ const requiredFiles = [
   'en/support/index.html',
   'viewer/index.html',
   'assets/styles.css',
-  'assets/favicon.svg',
+  'assets/favicon-32.png',
+  'assets/app-icon-192.png',
+  'assets/apple-touch-icon.png',
+  'assets/og-image.png',
+  'assets/screenshots/01-record-standby.webp',
+  'assets/screenshots/02-session-detail.webp',
+  'assets/screenshots/03-recording-live.webp',
+  'assets/screenshots/04-history-list.webp',
+  'assets/screenshots/05-quick-review.webp',
   '.nojekyll',
 ];
 
@@ -51,6 +59,19 @@ function verifyZeroJsInStaticSite(staticDir) {
   }
   if (violations.length > 0) {
     throw new Error(`Static site pages must remain zero-JS (<script> found in):\n- ${violations.join('\n- ')}`);
+  }
+}
+
+function verifyNoPlaceholders(staticDir) {
+  const violations = [];
+  for (const htmlFile of collectHtmlFiles(staticDir)) {
+    const html = readFileSync(htmlFile, 'utf8');
+    if (/data-placeholder=/i.test(html)) {
+      violations.push(relative(root, htmlFile));
+    }
+  }
+  if (violations.length > 0) {
+    throw new Error(`Unresolved data-placeholder attributes found in:\n- ${violations.join('\n- ')}`);
   }
 }
 
@@ -118,6 +139,7 @@ if (!existsSync(viewerDistDir)) {
 }
 
 verifyZeroJsInStaticSite(siteDir);
+verifyNoPlaceholders(siteDir);
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
@@ -134,5 +156,5 @@ if (missing.length > 0) {
 const verifiedHtmlCount = verifyInternalLinks(outDir);
 
 console.log(
-  `Successfully assembled dist/ (${requiredFiles.length} required files, ${verifiedHtmlCount} HTML files, 0 broken links, static site zero-JS verified).`,
+  `Successfully assembled dist/ (${requiredFiles.length} required files, ${verifiedHtmlCount} HTML files, 0 broken links, 0 placeholders, static site zero-JS verified).`,
 );
