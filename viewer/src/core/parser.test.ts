@@ -299,4 +299,55 @@ describe('pairDroppedFiles', () => {
     expect(pairDroppedFiles([{ name: 'summary.json', size: 200 }], false).ok).toBe(false);
     expect(pairDroppedFiles([{ name: 'notes.txt', size: 100 }], false).ok).toBe(false);
   });
+
+  it('rejects history_summary.json and non-IMU Carvo CSV exports to prevent mis-pairing', () => {
+    const withHistoryFlat = pairDroppedFiles(
+      [
+        { name: 'history_summary.json', size: 300 },
+        { name: 'imu.csv', size: 1000 },
+        { name: 'summary.json', size: 400 },
+      ],
+      false,
+    );
+    expect(withHistoryFlat.ok).toBe(false);
+
+    const withHistoryPrefixed = pairDroppedFiles(
+      [
+        { name: 'carvo_snowboard_20261212_180000_history_summary.json', size: 300 },
+        { name: 'carvo_snowboard_20261212_180000_imu.csv', size: 1000 },
+        { name: 'carvo_snowboard_20261212_180000_summary.json', size: 400 },
+      ],
+      false,
+    );
+    expect(withHistoryPrefixed.ok).toBe(false);
+
+    const nonImuCsvs = [
+      'gps.csv',
+      'carvo_snowboard_20261212_180000_gps.csv',
+      'baro.csv',
+      'carvo_snowboard_20261212_180000_baro.csv',
+      'hr.csv',
+      'markers.csv',
+      'daily_sessions.csv',
+      'carvo_daily_2026-12-12.csv',
+    ];
+    for (const badCsv of nonImuCsvs) {
+      const res = pairDroppedFiles(
+        [
+          { name: 'imu.csv', size: 1000 },
+          { name: badCsv, size: 500 },
+          { name: 'summary.json', size: 400 },
+        ],
+        false,
+      );
+      expect(res.ok, `expected rejection for ${badCsv}`).toBe(false);
+    }
+
+    const zeroGravCsv = parseImuCsv('elapsed_ms,gx,gy,gz\n0,0,0,0\n20,0,9.81,0\n');
+    expect(zeroGravCsv.ok).toBe(true);
+    if (zeroGravCsv.ok) {
+      expect(zeroGravCsv.value.samples).toHaveLength(1);
+      expect(zeroGravCsv.value.droppedRows).toBe(1);
+    }
+  });
 });

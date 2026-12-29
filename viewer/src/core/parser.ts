@@ -186,7 +186,7 @@ export function parseImuCsv(text: string): ParseResult<ParsedImuCsv> {
     rawRows.push({
       rawElapsedMs: parseCellNumber(cells[iElapsed]),
       linearAccel: readCsvTuple(cells, iAcc, 3),
-      gravity: readCsvTuple(cells, iGrav, 3),
+      gravity: readCsvTuple(cells, iGrav, 3, true),
       gyroRadPerSec: readCsvTuple(cells, iGyro, 3),
       quaternion: readCsvTuple(cells, iQuat, 4, true),
     });
@@ -277,7 +277,7 @@ export function parseAiBundleJson(text: string): ParseResult<ParsedAiBundle> {
       ? {
           rawElapsedMs: finiteOrNull(entry.elapsed_ms),
           linearAccel: readJsonTuple(entry, ['ax', 'ay', 'az'], 3),
-          gravity: readJsonTuple(entry, ['gx', 'gy', 'gz'], 3),
+          gravity: readJsonTuple(entry, ['gx', 'gy', 'gz'], 3, true),
           gyroRadPerSec: readJsonTuple(entry, ['wx', 'wy', 'wz'], 3),
           quaternion: readJsonTuple(entry, ['qw', 'qx', 'qy', 'qz'], 4, true),
         }
@@ -294,10 +294,13 @@ export function parseAiBundleJson(text: string): ParseResult<ParsedAiBundle> {
   return { ok: true, value: { metadata, samples }, warnings };
 }
 
+const NON_IMU_CSV_RE = /(?:^|_)(gps|baro|hr|markers|daily_sessions)\.csv$|^carvo_daily_.*\.csv$/i;
+
 function classifyFileName(name: string): 'imu' | 'summary' | 'ai_bundle' | null {
   const lower = name.toLowerCase();
-  if (lower.endsWith('.csv')) return 'imu';
+  if (lower.endsWith('.csv')) return NON_IMU_CSV_RE.test(lower) ? null : 'imu';
   if (lower.endsWith('.json')) {
+    if (lower.includes('history_summary')) return null;
     if (lower.includes('ai_bundle')) return 'ai_bundle';
     if (lower.includes('summary')) return 'summary';
   }
