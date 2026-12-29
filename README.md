@@ -36,18 +36,14 @@ node scripts/assemble-dist.mjs
 2. **Build and deployment → Source** を **GitHub Actions** に変更する
 3. `main` ブランチへマージ（または Actions タブから `Deploy Pages` を手動実行）すると自動公開されます
 
-## Play Store 公開前のプレースホルダー差し替えチェックリスト
+## ドキュメント・品質ゲート
 
-公開前に以下の `data-placeholder` 箇所を確定した情報へ差し替えてください。
-
-- [x] `DEVELOPER_NAME` — 確定した開発者名（`eno314 / Muramu`、Play Console の表示名と一致させる）
-- [x] `CONTACT_EMAIL` — 公開問い合わせ用メールアドレス（`eno314.muramu.dev@gmail.com`）
-- [x] `EFFECTIVE_DATE` — 制定日 / 最終改定日（`2026年12月27日` / `2026-12-27`）
-- [ ] `PLAY_STORE_URL` — 現在は「Google Play 公開準備中」表示（プレースホルダー解除済み）。一般公開後にストア URL のリンクへ差し替え
-- [x] `FEEDBACK_FORM_URL` — クローズドテスト・フィードバック窓口（公開連絡先メールへの `mailto:` リンクを案内）
-
-残っているプレースホルダーは以下のコマンドで確認できます：
+- [技術設計・アーキテクチャ](docs/architecture.md) — 2 層構成・`viewer/` 土台・`assemble-dist.mjs` 検証仕様・CI/Pages・公開前プレースホルダー差し替えチェックリスト
+- [AI エージェント・開発者ガイドライン](AGENTS.md) — 設計上の不変条件と運用ルール
+- [Factory 憲章（品質・レビュー制約）](docs/factory/CHARTER.md) — `LOAD_BEARING` パス・ゲート基準・停止条件
 
 ```bash
-grep -rn 'data-placeholder=' site/
+./.factory/gates.sh fast   # 型チェック + site/ ゼロ JS / プレースホルダー検査
+./.factory/gates.sh full   # + viewer ビルド + assemble-dist.mjs 検証
+./.factory/gates.sh deep   # + 日英 8 ページ検証 + npm audit
 ```
