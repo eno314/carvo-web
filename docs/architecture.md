@@ -67,7 +67,7 @@ grep -rn 'data-placeholder=' site/
 
 ---
 
-## 3. 3D ゴースト比較ビューア土台（`viewer/`）
+## 3. 3D ゴースト比較ビューア（`viewer/`）
 
 ### 3.1 技術スタック・設定
 
@@ -76,33 +76,43 @@ grep -rn 'data-placeholder=' site/
 | ビルドツール | Vite（`^8.4.6`、`viewer/vite.config.ts`） |
 | 言語 / 型検査 | TypeScript（`^7.1.2`、`strict: true` / `noUnusedLocals` / `noUnusedParameters` / `noFallthroughCasesInSwitch` / `noEmit: true`） |
 | 3D 描画 | Three.js（`^0.188.0`） |
+| ユニットテスト | Vitest（`^5.1.2`、`viewer/vitest.config.ts`、`src/core/**/*.test.ts`） |
 | ベースパス | `VITE_BASE_PATH` 環境変数（既定: `/carvo-web/viewer/`）。`viewer/vite.config.ts` と `scripts/assemble-dist.mjs` の双方で参照 |
 | 出力先 | `viewer/dist/`（統合スクリプトが `dist/viewer/` へコピー） |
 
-プライバシー不変条件として、将来ファイル読み込みを実装する際もユーザーデータをブラウザメモリ内のみで処理し、外部へ送信しません。
+プライバシー不変条件として、ユーザーデータはすべてブラウザメモリ内のみで処理し、外部サーバーへ送信しません。`viewer/index.html` の CSP `<meta>` タグ（`connect-src 'none'`）でも外部通信を機械的に遮断しています。
 
-### 3.2 現行プレビュー構造（`viewer/src/main.ts`）
+### 3.2 モジュール構成（Phase 1 MVP 実装済み）
 
 ※ UI 調整で陳腐化しやすい色コードやカメラ座標などの数値定数は本文に固定せず、構造と責務を定義します。
 
-- **リグ構成（`CarvoPreviewRig`）:** `root`（グループ）、`waistPlate`（腰 1 点 IMU 位置を表すプレート）、`loadRing`（接地荷重リング）の参照を保持。ボードデッキ・ノーズマーカー・支柱とあわせて構成。
-- **比較表示:** 実線（メインラン側）とワイヤーフレーム透過（ゴースト側）の 2 リグを配置し、位相をずらしたカービングプレビューを `applyPreviewPose` で駆動。
+| 層 / ファイル | 責務 |
+| :--- | :--- |
+| `viewer/src/core/types.ts` | 共通ドメイン型（`ImuRawSample`, `SessionMetadata`, `LoadedRun`, `SampledPose` 等）および装着位置→ロール軸マッピング（`Waist: X`, `Board: Y`, `Pocket`/`Other: Z`） |
+| `viewer/src/core/parser.ts` | `imu.csv`（BOM/CRLF/ヘッダー名解決/欠損行スキップ/200,000 行上限）・`summary.json`・`ai_bundle.json`（`schema_version: 1`）のパースおよび 2 スロット向けファイル自動ペアリング（`history_summary.json` や非 IMU CSV は明示拒否） |
+| `viewer/src/core/orientation.ts` | Carvo SSOT 準拠の基準姿勢解決（`quaternion_ref` → 先頭有効 `quaternion` → 重力フォールバック符号反転）、世界鉛直 Twist 除去、右手正規直交基底による Three.js 相似変換、最短経路 SLERP |
+| `viewer/src/core/loadFilter.ts` | 5Hz 2 次 Butterworth LPF（12Hz 以上時適用・低レート `ai_bundle.json` はバイパス）による合成荷重 G 算出と `summary.json` 行数/尺不一致警告 |
+| `viewer/src/core/playback.ts` | 2 ラン統合タイムライン（`0..max(durA, durB)`）・再生速度（`0.25x` / `0.5x` / `1.0x`）・シーク・終了ランの最終姿勢クランプ |
+| `viewer/src/scene/rig.ts` | 1 点腰 IMU 剛体リグ（ボード＋ノーズ＋支柱＋腰プレート＋荷重リング）、荷重 G に応じたリングスケール/色補間と上下沈み込み、明示 `disposeRiderRig` |
+| `viewer/src/scene/viewerScene.ts` | Three.js シーン、カメラ 3 視点プリセット（後方・真上・正面）、リサイズ・WebGL コンテキストロスト・リソース破棄制御 |
+| `viewer/src/ui/controls.ts` | 2 スロット（Primary / Ghost）D&D・ファイル選択、カメラ 3 視点、再生/速度/シークバー、モバイル折りたたみパネル、`textContent` 専用エラー/警告表示 |
+| `viewer/src/main.ts` | `preview` / `loaded` モード分離と `core/`・`scene/`・`ui/` の薄い結線 |
 
 ### 3.3 ライフサイクル・アクセシビリティ防御（実装済み）
 
 | 対象 | 現行挙動 |
 | :--- | :--- |
-| `prefers-reduced-motion: reduce` | アニメーションループを停止し、静止フレームを描画してステータス文言を更新 |
-| `visibilitychange`（`document.hidden`） | タブ非表示時に `requestAnimationFrame` を停止し、復帰時に再開 |
-| `ResizeObserver` + `window.resize` | コンテナサイズ変化に合わせてカメラのアスペクト比とレンダラーサイズを追従（静止時は再描画） |
+| `prefers-reduced-motion: reduce` | プレビュー時は静止フレーム描画。比較再生モードでモーション軽減が有効化された場合は自動再生を停止し、解除時も手動一時停止を意図せず再開しない |
+| `visibilitychange`（`document.hidden`） | タブ非表示時に `requestAnimationFrame` を停止し、復帰時は手動一時停止中を除き再開 |
+| `ResizeObserver` + `window.resize` | コンテナサイズ変化に合わせてカメラのアスペクト比とレンダラーサイズを追従（静止時は直前フレームを再描画） |
 | `webglcontextlost` / `webglcontextrestored` | `preventDefault()` で復帰待機を許可し、喪失時はループ停止・復帰時に再開 |
 | WebGL 初期化失敗 | `try/catch` で捕捉し、`.canvas-fallback` 要素とステータス領域に案内文を表示 |
-| `pagehide` | アニメーション停止、全イベントリスナー・`ResizeObserver` 解除、`renderer.dispose()` を実行 |
+| `pagehide` | アニメーション停止、全イベントリスナー・`ResizeObserver` 解除、`ui.dispose()`・`disposeRiderRig`・`grid.dispose()`・`renderer.dispose()` を実行 |
 
-### 3.4 現行範囲と今後の予定（`carvo-web#3`）
+### 3.4 現行範囲と今後の予定
 
-- **実装済み（土台）:** WebGL プレビューアニメーション、レスポンシブ／フォールバック制御、案内オーバーレイ表示。
-- **準備中（`viewer/index.html`）:** `imu.csv` / `summary.json` / `ai_bundle.json` のドロップゾーン UI は `aria-disabled="true"` の表示プレビューのみ。ファイル読み込み・キャリブレーション補正・同期再生・UI コントロールは `carvo-web#3` の本実装で追加予定。
+- **実装済み（Phase 1 MVP）:** 2 スロット読み込み（`imu.csv` / `summary.json` / `ai_bundle.json`）、基準姿勢補正、定位置 3D ゴースト比較、カメラ 3 視点プリセット、G 荷重リング・沈み込み視覚化、基本再生コントロール（再生/一時停止・`0.25x/0.5x/1.0x`・シークバー）、`connect-src 'none'` CSP、コアユニットテスト 26 ケース。
+- **今後の拡張（Phase 2）:** ターン位相自動同期（正規化ループ）、左右ミラー反転トグル、波形連動スクラブ、`MediaRecorder` WebM クリップ書き出し。
 
 ---
 
@@ -137,7 +147,7 @@ grep -rn 'data-placeholder=' site/
 
 | ワークフロー | トリガー | 主な実行内容 |
 | :--- | :--- | :--- |
-| `.github/workflows/ci.yml` | PR / `main` push | Node 22 → `viewer/` で `npm ci` → `npm run typecheck` → `npm run build` → `node scripts/assemble-dist.mjs` |
+| `.github/workflows/ci.yml` | PR / `main` push | Node 22 → `viewer/` で `npm ci` → `npm run typecheck` → `npm test` → `npm run build` → `node scripts/assemble-dist.mjs` |
 | `.github/workflows/deploy-pages.yml` | `main` push / 手動実行（`workflow_dispatch`） | 同ビルド手順 → `configure-pages` / `upload-pages-artifact`（`dist`）→ `deploy-pages`（`github-pages` 環境） |
 
 ### 5.2 ローカル決定論的ゲート（`.factory/gates.sh`）
@@ -147,11 +157,9 @@ grep -rn 'data-placeholder=' site/
 | レベル | 実行内容 | 必須ゲート（`gates.conf`） |
 | :--- | :--- | :--- |
 | `fast` | `viewer` 型チェック（`typecheck`）+ `site/` ゼロ JS / プレースホルダー検査 | `types lint` |
-| `full` | `fast` + `viewer` ビルド + `node scripts/assemble-dist.mjs`（`viewer/package.json` に `scripts.test` があれば `test` も実行） | `types lint build` |
-| `deep` | `full` + 日英 8 ページ存在確認（ゼロ JS は `fast` の `lint` で検査） + `npm --prefix viewer audit --audit-level=high` | `types lint build architecture audit` |
-
-> **現在のテスト状況:** `viewer/package.json` には自動ユニットテスト（`scripts.test`）がまだ未整備のため、`full` 実行時は `test` がオプション `SKIP` として明示されます。テスト導入時に `.factory/gates.conf` の `REQUIRED_FULL` へ `test` を昇格します。
+| `full` | `fast` + `viewer` ビルド + `node scripts/assemble-dist.mjs` + `viewer` ユニットテスト（`npm test`） | `types lint test build` |
+| `deep` | `full` + 日英 8 ページ存在確認（ゼロ JS は `fast` の `lint` で検査） + `npm --prefix viewer audit --audit-level=high` | `types lint test build architecture audit` |
 
 ### 5.3 ドキュメント分割トリガー
 
-本ファイルは現行規模（`site/` + `viewer/` 土台）に合わせた単一構成です。`carvo-web#3` の本実装で本ファイルが **350 行を超えた場合**、またはビューア固有設計が大きく成長した場合は、`docs/viewer-design.md` への切り出しを検討します。
+本ファイルは現行規模（`site/` + `viewer/` Phase 1 MVP）に合わせた単一構成です。今後の Phase 2 拡張で本ファイルが **350 行を超えた場合**、またはビューア固有設計が大きく成長した場合は、`docs/viewer-design.md` への切り出しを検討します。

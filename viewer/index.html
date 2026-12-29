@@ -3,22 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Carvo 3D Ghost Form Comparison Viewer (Preview)</title>
-  <meta name="description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア（開発中）。">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Carvo 3D Ghost Form Comparison Viewer</title>
+  <meta name="description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="../assets/app-icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Carvo">
-  <meta property="og:title" content="Carvo 3D Ghost Form Comparison Viewer (Preview)">
-  <meta property="og:description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア（開発中）。">
+  <meta property="og:title" content="Carvo 3D Ghost Form Comparison Viewer">
+  <meta property="og:description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
   <meta property="og:url" content="https://eno314.github.io/carvo-web/viewer/">
   <meta property="og:image" content="https://eno314.github.io/carvo-web/assets/og-image.png">
   <meta property="og:image:width" content="1024">
   <meta property="og:image:height" content="500">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Carvo 3D Ghost Form Comparison Viewer (Preview)">
-  <meta name="twitter:description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア（開発中）。">
+  <meta name="twitter:title" content="Carvo 3D Ghost Form Comparison Viewer">
+  <meta name="twitter:description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
   <meta name="twitter:image" content="https://eno314.github.io/carvo-web/assets/og-image.png">
 </head>
 <body>
@@ -39,26 +40,48 @@
   <main id="main" class="viewer-main">
     <div id="canvas-container" class="canvas-container" aria-label="3D form comparison viewport"></div>
 
-    <aside class="overlay-card">
-      <span class="status-pill">Phase 1 準備中 / Coming Soon</span>
-      <h1>3D ゴースト比較ビューア</h1>
-      <p class="overlay-desc">
-        腰 1 点 IMU センサーの実測範囲に忠実な「ボード＋腰プレート＋荷重リング」モデルで、
-        通常スタンスとスイッチ、または過去ランを重ね合わせてスロー比較する Web ツール（<a href="https://github.com/eno314/carvo-web/issues/3" target="_blank" rel="noopener noreferrer">carvo-web#3</a>）の土台です。
-      </p>
-
-      <div class="dropzone-preview" aria-disabled="true">
-        <strong>対応予定ファイル（ドロップ機能は Phase 1 で実装）</strong>
-        <div class="file-chips">
-          <code>imu.csv</code>
-          <code>summary.json</code>
-          <code>ai_bundle.json</code>
-        </div>
-        <p class="local-note">
-          🔒 読み込んだファイルはすべてブラウザメモリ内のみで処理され、外部サーバーへ送信されません。
-        </p>
+    <aside id="control-panel" class="overlay-card" aria-label="ビューア操作パネル">
+      <div class="panel-header">
+        <div><span id="mode-pill" class="status-pill">プレビュー</span><h1>3D ゴースト比較ビューア</h1></div>
+        <button id="btn-collapse" class="pill-btn" type="button" aria-expanded="true" aria-controls="panel-body">折りたたむ</button>
       </div>
-
+      <div id="panel-body" class="panel-body">
+        <div class="slot-grid">
+          <div id="slot-primary" class="slot-card" data-slot="primary">
+            <div class="slot-head"><strong class="slot-title primary-dot">Primary（実体）</strong><span id="primary-ended" class="badge-ended" hidden>終了</span></div>
+            <p id="primary-meta" class="slot-meta">imu.csv (+ summary.json) / ai_bundle.json をドロップ</p>
+            <div class="btn-row"><label class="pill-btn">ファイル選択<input id="input-primary" type="file" accept=".csv,.json" multiple hidden></label><button id="clear-primary" class="pill-btn" type="button" hidden>解除</button></div>
+          </div>
+          <div id="slot-ghost" class="slot-card" data-slot="ghost">
+            <div class="slot-head"><strong class="slot-title ghost-dot">Ghost（半透明比較）</strong><span id="ghost-ended" class="badge-ended" hidden>終了</span></div>
+            <p id="ghost-meta" class="slot-meta">2 本目をドロップまたは選択（任意）</p>
+            <div class="btn-row"><label class="pill-btn">ファイル選択<input id="input-ghost" type="file" accept=".csv,.json" multiple hidden></label><button id="clear-ghost" class="pill-btn" type="button" hidden>解除</button></div>
+          </div>
+        </div>
+        <div id="viewer-error" class="error-box" role="alert" hidden></div>
+        <ul id="viewer-warnings" class="warn-list" hidden></ul>
+        <div class="control-row" role="group" aria-label="カメラ視点">
+          <span class="row-label">視点</span>
+          <button class="pill-btn" type="button" data-camera="rear" aria-pressed="true">後方</button>
+          <button class="pill-btn" type="button" data-camera="top" aria-pressed="false">真上</button>
+          <button class="pill-btn" type="button" data-camera="front" aria-pressed="false">正面</button>
+          <button id="btn-reset-preview" class="pill-btn" type="button" hidden>プレビューへ戻す</button>
+        </div>
+        <div id="playback-controls" class="playback-bar" hidden>
+          <div class="control-row">
+            <button id="btn-play-toggle" class="pill-btn primary-btn" type="button">一時停止</button>
+            <div class="btn-row" role="group" aria-label="再生速度">
+              <button class="pill-btn" type="button" data-speed="0.25" aria-pressed="false">0.25x</button>
+              <button class="pill-btn" type="button" data-speed="0.5" aria-pressed="false">0.5x</button>
+              <button class="pill-btn" type="button" data-speed="1" aria-pressed="true">1.0x</button>
+            </div>
+            <span id="time-readout" class="time-readout">0:00.0 / 0:00.0</span>
+          </div>
+          <input id="seek-bar" class="seek-bar" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置シークバー">
+          <p id="pose-readout" class="metrics-line"></p>
+        </div>
+        <p class="local-note">🔒 読み込んだファイルはブラウザメモリ内のみで処理され、外部へ送信されません。</p>
+      </div>
       <div id="webgl-status" class="webgl-status" role="status" aria-live="polite">
         プレビューアニメーション表示中（WebGL）
       </div>
