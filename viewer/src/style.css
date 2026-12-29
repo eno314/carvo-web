@@ -241,7 +241,7 @@ button:focus-visible {
 .panel-header, .slot-head, .control-row, .btn-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
 .panel-header, .slot-head { justify-content: space-between; }
 .panel-body { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
-.panel-body[hidden] { display: none; }
+[hidden] { display: none !important; }
 .slot-grid { display: grid; gap: 0.45rem; }
 .slot-card { padding: 0.6rem 0.7rem; border: 1px dashed var(--border); border-radius: 10px; background: rgba(33, 38, 45, 0.55); transition: border-color 0.15s, background 0.15s; }
 .slot-card.is-dragover, .viewer-main.is-dragover .slot-card { border-color: var(--accent); background: rgba(34, 211, 238, 0.12); }

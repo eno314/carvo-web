@@ -39,8 +39,8 @@ const CAL_LABELS: Record<LoadedRun['calibrationSource'], string> = {
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
 const formatTime = (ms: number): string => {
-  const sec = Math.max(0, ms) / 1000;
-  return `${Math.floor(sec / 60)}:${(sec % 60).toFixed(1).padStart(4, '0')}`;
+  const tenths = Math.round(Math.max(0, ms) / 100);
+  return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
 };
 const formatRunMeta = (run: LoadedRun): string =>
   `${run.label} (${formatTime(run.durationMs)} / ${run.mountPosition} / ${CAL_LABELS[run.calibrationSource]})`;

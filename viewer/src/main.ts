@@ -118,16 +118,15 @@ function initViewer(): void {
       })))
         .then((results) => {
           if (seq !== loadSeq) return;
-          for (const { slot, res } of results) {
-            if (!res.ok) { ui.showError(res.error); return; }
-            if (slot === 'primary') primaryRun = res.value; else ghostRun = res.value;
-          }
+          const err = results.find((r): r is { slot: RunSlot; res: { ok: false; error: string } } => !r.res.ok);
+          if (err) { ui.showError(err.res.error); return; }
+          for (const { slot, res } of results) if (res.ok) { if (slot === 'primary') primaryRun = res.value; else ghostRun = res.value; }
           refreshTimeline(true);
         })
         .catch(() => { if (seq === loadSeq) ui.showError('ファイルの読み込み中にエラーが発生しました。'); });
     },
-    onClearSlot: (slot: RunSlot) => { if (slot === 'primary') primaryRun = null; else ghostRun = null; ui.showError(null); refreshTimeline(false); },
-    onResetToPreview: () => { primaryRun = null; ghostRun = null; ui.showError(null); refreshTimeline(true); },
+    onClearSlot: (slot: RunSlot) => { loadSeq++; if (slot === 'primary') primaryRun = null; else ghostRun = null; ui.showError(null); refreshTimeline(false); },
+    onResetToPreview: () => { loadSeq++; primaryRun = null; ghostRun = null; ui.showError(null); refreshTimeline(true); },
     onTogglePlay: () => { if (playback.mode === 'loaded') { playback = togglePlayback(playback); syncPlayback(); } },
     onChangeSpeed: (speed) => { playback = setPlaybackSpeed(playback, speed); renderCurrent(); },
     onSeek: (timeMs) => { playback = seekPlaybackState(playback, timeMs); renderCurrent(); },
@@ -192,6 +191,7 @@ function initViewer(): void {
   reducedMotionQuery.addEventListener('change', handleReducedMotionChange);
 
   const cleanup = (): void => {
+    loadSeq++;
     stopLoop();
     document.removeEventListener('visibilitychange', syncPlayback);
     reducedMotionQuery.removeEventListener('change', handleReducedMotionChange);
