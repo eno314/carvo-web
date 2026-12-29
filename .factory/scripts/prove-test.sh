@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prove that a test fails when the non-test portion of a committed change is removed.
-# The working tree must be clean. The script restores it even when the test command fails.
+# Prove that a test passes at HEAD and fails when the non-test portion of a committed change is removed.
+# The working tree must be clean (including untracked files). The script restores it even when the test fails.
 #
 # Usage:
 #   ./.factory/scripts/prove-test.sh <base-ref> [--test-path <path>]... -- <test command...>
@@ -41,20 +41,22 @@ git rev-parse --verify "$BASE^{commit}" >/dev/null 2>&1 || {
   exit 2
 }
 
-if ! git diff --quiet || ! git diff --cached --quiet; then
+if [ -n "$(git status --porcelain)" ]; then
   echo "PROOF: status=MISCONFIGURED reason=working-tree-not-clean" >&2
   exit 2
 fi
 
-patch_file="$(mktemp "${TMPDIR:-/tmp}/factory-proof.XXXXXX.patch")"
+patch_file="$(mktemp "${TMPDIR:-/tmp}/factory-proof.XXXXXX")"
 reverted=0
 
 restore() {
   if [ "$reverted" -eq 1 ] && [ -s "$patch_file" ]; then
-    git apply "$patch_file" >/dev/null 2>&1 || {
+    if git apply "$patch_file" >/dev/null 2>&1; then
+      reverted=0
+    else
       echo "PROOF: restore failed; patch retained at $patch_file" >&2
       return
-    }
+    fi
   fi
   rm -f "$patch_file"
 }
@@ -64,13 +66,14 @@ trap restore EXIT INT TERM
 non_test_files=()
 while IFS= read -r -d '' path; do
   is_test=0
-  for test_path in "${test_paths[@]}"; do
-    if [ "$path" = "$test_path" ] || [[ "$path" == "$test_path"/* ]]; then
-      is_test=1
-      break
-    fi
-  done
-  if [ "${#test_paths[@]}" -eq 0 ]; then
+  if [ "${#test_paths[@]}" -gt 0 ]; then
+    for test_path in "${test_paths[@]}"; do
+      if [ "$path" = "$test_path" ] || [[ "$path" == "$test_path"/* ]]; then
+        is_test=1
+        break
+      fi
+    done
+  else
     case "$path" in
       test/*|tests/*|*/test/*|*/tests/*|*/androidTest/*|*/__tests__/*|*Test.kt|*Test.java|*Tests.kt|*.test.*|*.spec.*|test_*|*_test.*|spec_*|*_spec.*)
         is_test=1
@@ -91,6 +94,16 @@ if [ ! -s "$patch_file" ]; then
   exit 2
 fi
 
+# Verify the test passes at HEAD before reverting non-test changes (prevents false positives).
+set +e
+"$@"
+head_status=$?
+set -e
+if [ "$head_status" -ne 0 ]; then
+  echo "PROOF: status=MISCONFIGURED reason=test-does-not-pass-at-head head_exit=$head_status" >&2
+  exit 2
+fi
+
 git apply -R "$patch_file"
 reverted=1
 
@@ -99,8 +112,16 @@ set +e
 test_status=$?
 set -e
 
-git apply "$patch_file"
+if ! git apply "$patch_file"; then
+  echo "PROOF: status=MISCONFIGURED reason=restore-failed patch=$patch_file" >&2
+  exit 2
+fi
 reverted=0
+
+if [ "$test_status" -eq 126 ] || [ "$test_status" -eq 127 ]; then
+  echo "PROOF: status=MISCONFIGURED reason=test-command-not-executable test_exit=$test_status" >&2
+  exit 2
+fi
 
 if [ "$test_status" -eq 0 ]; then
   echo "PROOF: status=FAILED reason=test-passed-without-fix"

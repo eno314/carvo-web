@@ -30,6 +30,7 @@ LOAD_BEARING:
   - "site/en/terms/**"
   - "scripts/assemble-dist.mjs"
   - "viewer/package.json"
+  - "viewer/package-lock.json"
   - "docs/factory/CHARTER.md"
   - ".factory/**"
   - ".github/workflows/**"
@@ -111,7 +112,7 @@ STOP_IF:
   - 未承認の LOAD_BEARING パスへの変更が必要になった
   - 差分が 400 変更行を超える
   - 1 回の確認後も曖昧さが残る
-  - レビュー待ち PR が 3 件を超えている
+  - レビュー待ち（factory:awaiting-review 付き Issue またはオープン PR の多い方）が 3 件を超えている
 ```
 
 ---
