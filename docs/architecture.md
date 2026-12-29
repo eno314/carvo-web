@@ -113,20 +113,21 @@ grep -rn 'data-placeholder=' site/
 ### 4.1 統合手順
 
 1. `site/` と `viewer/dist/` の存在を確認。
-2. `dist/` を削除して再作成。
-3. `site/` を `dist/` へ、`viewer/dist/` を `dist/viewer/` へコピー。
-4. GitHub Pages の Jekyll 処理を抑止するため `dist/.nojekyll` を生成。
-5. 必須ファイル確認と全 HTML の内部リンク検証を実行。
+2. `verifyZeroJsInStaticSite(siteDir)` と `verifyNoPlaceholders(siteDir)` を実行（違反があれば既存 `dist/` を消す前に即終了）。
+3. `dist/` を削除して再作成。
+4. `site/` を `dist/` へ、`viewer/dist/` を `dist/viewer/` へコピー。
+5. GitHub Pages の Jekyll 処理を抑止するため `dist/.nojekyll` を生成。
+6. 必須ファイル確認と全 HTML の内部リンク検証を実行。
 
 ### 4.2 5 種の自動検証
 
 | # | 検証項目 | 実装 | 内容 |
 | :--- | :--- | :--- | :--- |
 | 1 | 入力ディレクトリ確認 | `existsSync(siteDir)` / `existsSync(viewerDistDir)` | `site/` または `viewer/dist/` 欠損時に即エラー終了 |
-| 2 | ゼロ JS 検証 | `verifyZeroJsInStaticSite(siteDir)` | `site/` 配下の HTML に `<script\b` があれば失敗 |
+| 2 | ゼロ JS 検証 | `verifyZeroJsInStaticSite(siteDir)` | `site/` 配下の HTML に `/<script\b/i`（大文字小文字区別なし）があれば失敗 |
 | 3 | プレースホルダー検証 | `verifyNoPlaceholders(siteDir)` | `site/` 配下の HTML に `data-placeholder=` があれば失敗 |
 | 4 | 必須 20 ファイル確認 | `requiredFiles` | 静的 8 HTML、`viewer/index.html`、`assets/styles.css`、アイコン 3 種、`og-image.png`、スクリーンショット 5 枚、`.nojekyll` の存在を検証 |
-| 5 | 内部リンク・アセット検証 | `verifyInternalLinks(outDir)` | 全 9 HTML（静的 8 + `viewer/index.html`）の `href` / `src`（外部 URL・フラグメント・`mailto:`・`tel:`・`data:` を除く）が `siteBasePath` 配下に収まり、実在ファイルへ解決するかを検証 |
+| 5 | 内部リンク・アセット検証 | `verifyInternalLinks(outDir)` | 全 9 HTML（静的 8 + `viewer/index.html`）の `href` / `src`（空文字・`#`・`//`・外部 URL・`mailto:`・`tel:`・`data:` を除外し、`?`/`#` 以降を除去）について、先頭 `/` のパスは `siteBasePath` 配下か、相対パスは `dist/` 外へ脱出しないか（`!relToDist.startsWith('..')`）を確認し、実在ファイルへ解決するかを検証 |
 
 ---
 
@@ -147,7 +148,7 @@ grep -rn 'data-placeholder=' site/
 | :--- | :--- | :--- |
 | `fast` | `viewer` 型チェック（`typecheck`）+ `site/` ゼロ JS / プレースホルダー検査 | `types lint` |
 | `full` | `fast` + `viewer` ビルド + `node scripts/assemble-dist.mjs`（`viewer/package.json` に `scripts.test` があれば `test` も実行） | `types lint build` |
-| `deep` | `full` + 日英 8 ページ存在 & ゼロ JS 再確認 + `npm --prefix viewer audit --audit-level=high` | `types lint build architecture audit` |
+| `deep` | `full` + 日英 8 ページ存在確認（ゼロ JS は `fast` の `lint` で検査） + `npm --prefix viewer audit --audit-level=high` | `types lint build architecture audit` |
 
 > **現在のテスト状況:** `viewer/package.json` には自動ユニットテスト（`scripts.test`）がまだ未整備のため、`full` 実行時は `test` がオプション `SKIP` として明示されます。テスト導入時に `.factory/gates.conf` の `REQUIRED_FULL` へ `test` を昇格します。
 
