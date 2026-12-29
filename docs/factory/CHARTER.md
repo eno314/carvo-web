@@ -79,7 +79,7 @@ NEVER_AUTOMATE:
 DONE:
   - ./.factory/gates.sh が必要レベルで FACTORY_GATES status=GREEN
   - 既存テストファイルが未改変、または人間の明示承認済みであること
-  - 変更が対象タスクの done_when のみを達成し、400 行以内であること
+  - 変更が対象タスクの done_when のみを達成し、プロダクトコード（viewer/src/** の *.test.ts 除く・viewer/index.html・site/**・scripts/**）の変更行が 400 行以内であること（テスト・自動生成ロックファイル・ドキュメント類は機能単位でまとまっていれば対象外）
   - テストが追加された変更では prove-test.sh で負の証明が確認されていること
   - PR に安全性根拠（Why this is safe）と確認すべきポイントが明記されていること
 ```
@@ -110,7 +110,7 @@ STOP_IF:
   - 同じ項目で gates.sh が 2 回連続 RED
   - 必須ゲートが MISCONFIGURED（exit 2）
   - 未承認の LOAD_BEARING パスへの変更が必要になった
-  - 差分が 400 変更行を超える
+  - プロダクトコードの差分が 400 変更行を超える（テスト・自動生成ロックファイル・ドキュメント類は対象外）
   - 1 回の確認後も曖昧さが残る
   - レビュー待ち（factory:awaiting-review 付き Issue またはオープン PR の多い方）が 3 件を超えている
 ```
@@ -120,6 +120,6 @@ STOP_IF:
 ## 8. 制約レビュー履歴
 
 ```text
-LAST_REVIEWED: 2026-12-28
-NEXT_REVIEW: 2027-01-28
+LAST_REVIEWED: 2026-12-29
+NEXT_REVIEW: 2027-01-29
 ```
