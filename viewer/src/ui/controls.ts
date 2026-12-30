@@ -1,4 +1,13 @@
 import type { CameraPreset, LoadedRun, PlaybackSpeed, RunSlot, SampledPose } from '../core/types';
+import {
+  computeSeekBarValue,
+  formatPoseReadout,
+  formatRunMeta,
+  formatTime,
+  parseCameraPreset,
+  parsePlaybackSpeed,
+  seekTimeFromBarValue,
+} from '../core/viewFormat';
 
 export interface ViewerUiSnapshot {
   readonly mode: 'preview' | 'loaded';
@@ -31,21 +40,7 @@ export interface ViewerUiController {
   dispose(): void;
 }
 
-const CAL_LABELS: Record<LoadedRun['calibrationSource'], string> = {
-  summary_quaternion: '基準: summary',
-  first_sample_quaternion: '基準: 先頭姿勢',
-  gravity_fallback: '基準: 重力(方位なし)',
-};
-
 const byId = <T extends HTMLElement = HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
-const formatTime = (ms: number): string => {
-  const tenths = Math.round(Math.max(0, ms) / 100);
-  return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
-};
-const formatRunMeta = (run: LoadedRun): string =>
-  `${run.label} (${formatTime(run.durationMs)} / ${run.mountPosition} / ${CAL_LABELS[run.calibrationSource]})`;
-const formatPose = (name: string, pose: SampledPose | null): string | null =>
-  pose ? `${name}: ${pose.totalG.toFixed(2)}G / ${pose.rollDeg >= 0 ? '+' : ''}${pose.rollDeg.toFixed(1)}°` : null;
 
 export function bindViewerUi(callbacks: ViewerUiCallbacks): ViewerUiController {
   const mainEl = byId('main');
@@ -110,9 +105,19 @@ export function bindViewerUi(callbacks: ViewerUiCallbacks): ViewerUiController {
   on(clearGhost, 'click', () => callbacks.onClearSlot('ghost'));
   on(resetBtn, 'click', () => callbacks.onResetToPreview());
   on(playBtn, 'click', () => callbacks.onTogglePlay());
-  on(seekBar, 'input', () => callbacks.onSeek((Number(seekBar?.value ?? '0') / 1000) * lastDurationMs));
-  for (const btn of cameraBtns) on(btn, 'click', () => callbacks.onSelectCamera(btn.dataset.camera as CameraPreset));
-  for (const btn of speedBtns) on(btn, 'click', () => callbacks.onChangeSpeed(Number(btn.dataset.speed) as PlaybackSpeed));
+  on(seekBar, 'input', () => callbacks.onSeek(seekTimeFromBarValue(seekBar?.value, lastDurationMs)));
+  for (const btn of cameraBtns) {
+    on(btn, 'click', () => {
+      const preset = parseCameraPreset(btn.dataset.camera);
+      if (preset !== null) callbacks.onSelectCamera(preset);
+    });
+  }
+  for (const btn of speedBtns) {
+    on(btn, 'click', () => {
+      const speed = parsePlaybackSpeed(btn.dataset.speed);
+      if (speed !== null) callbacks.onChangeSpeed(speed);
+    });
+  }
   on(collapseBtn, 'click', () => {
     if (!panelBody || !collapseBtn) return;
     panelBody.hidden = !panelBody.hidden;
@@ -134,9 +139,9 @@ export function bindViewerUi(callbacks: ViewerUiCallbacks): ViewerUiController {
       if (resetBtn) resetBtn.hidden = !loaded;
       if (playbackEl) playbackEl.hidden = !loaded;
       if (playBtn) playBtn.textContent = v.isPlaying ? '一時停止' : '再生';
-      if (seekBar) seekBar.value = v.durationMs > 0 ? String(Math.round((v.currentTimeMs / v.durationMs) * 1000)) : '0';
+      if (seekBar) seekBar.value = computeSeekBarValue(v.currentTimeMs, v.durationMs);
       if (timeEl) timeEl.textContent = `${formatTime(v.currentTimeMs)} / ${formatTime(v.durationMs)}`;
-      if (poseEl) poseEl.textContent = [formatPose('Primary', v.primaryPose), formatPose('Ghost', v.ghostPose)].filter((s): s is string => s !== null).join('  |  ');
+      if (poseEl) poseEl.textContent = formatPoseReadout(v.primaryPose, v.ghostPose);
       for (const btn of cameraBtns) btn.setAttribute('aria-pressed', String(btn.dataset.camera === v.cameraPreset));
       for (const btn of speedBtns) btn.setAttribute('aria-pressed', String(Number(btn.dataset.speed) === v.speed));
       const warnKey = v.warnings.join('\n');
