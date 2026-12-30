@@ -71,6 +71,14 @@ NEVER_AUTOMATE:
   - 本 Charter に記載のない事項（Default-deny: 停止して確認）
 ```
 
+### 日次自動メンテナンス例外枠（`carvo-daily-maintenance`）
+
+定期実行されるクラウド自動化経由で日次メンテナンスを行う場合に限り、事前対話承認なしで PR 作成まで進めることを許可します。
+
+- **許可（Open PR 可）:** 非 `LOAD_BEARING` パスの安全なリファクタリング・TypeScript 型 / Lint 修正・`viewer/` への新規ユニットテスト追加（`full` ゲート `GREEN` かつ独立検証 `accepted` の場合）。
+- **許可（Draft PR 必須）:** `viewer/package.json` / `viewer/package-lock.json` の安定版パッチ・マイナー更新（alpha/beta/rc 除外）および `npm audit` 脆弱性修正（`deep` ゲート必須）。
+- **禁止:** メジャーバージョンアップの自動適用（Issue 起票のみ）、法務ページ（`site/privacy/**`, `site/en/privacy/**`, `site/terms/**`, `site/en/terms/**`）の変更、`site/` のゼロ JS 違反、既存テストファイルの編集、`CHARTER.md` / `AGENTS.md` / `.factory/**` / `.github/workflows/**` の変更、400 行超のプロダクトコード差分、独立検証の省略、PR の承認・マージ。
+
 ---
 
 ## 5. 完了定義（Definition of Done）
