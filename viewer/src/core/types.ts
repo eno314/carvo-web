@@ -10,9 +10,67 @@ export type CalibrationSource =
 export type PlaybackSpeed = 0.25 | 0.5 | 1.0;
 export type CameraPreset = 'rear' | 'top' | 'front';
 export type RunSlot = 'primary' | 'ghost';
+export type Stance = 'regular' | 'goofy';
 
 export const PLAYBACK_SPEEDS: readonly PlaybackSpeed[] = [0.25, 0.5, 1.0];
 export const CAMERA_PRESETS: readonly CameraPreset[] = ['rear', 'top', 'front'];
+
+export interface SlotViewAdjust {
+  readonly mountYawOffsetDeg: number;
+  readonly stance: Stance;
+  readonly applyRelativeYaw: boolean;
+  readonly applyNeutralCorrection: boolean;
+}
+
+export interface GpsRawPoint {
+  readonly rawElapsedMs: number;
+  readonly lat: number;
+  readonly lon: number;
+  readonly speedMps: number | null;
+  readonly bearingDeg: number | null;
+  readonly accuracyM: number | null;
+}
+
+export interface GpsTrackPoint {
+  readonly elapsedMs: number;
+  readonly lat: number;
+  readonly lon: number;
+  readonly eastM: number;
+  readonly northM: number;
+  readonly speedKmh: number | null;
+  readonly bearingDeg: number | null;
+}
+
+export interface GpsTrack {
+  readonly points: readonly GpsTrackPoint[];
+  readonly originLat: number;
+  readonly originLon: number;
+  readonly totalDistanceM: number;
+}
+
+export interface RidingNeutralOffset {
+  readonly invTiltQuat: Quat;
+  readonly rollOffsetDeg: number;
+  readonly pitchOffsetDeg: number;
+}
+
+export interface WaveformBucket {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly minYawRateDps: number;
+  readonly maxYawRateDps: number;
+  readonly maxTotalG: number;
+  readonly avgSpeedKmh: number | null;
+  readonly isIdle: boolean;
+}
+
+export interface WaveformSeries {
+  readonly durationMs: number;
+  readonly buckets: readonly WaveformBucket[];
+  readonly maxAbsYawRateDps: number;
+  readonly maxSpeedKmh: number;
+  readonly maxTotalG: number;
+}
 
 export interface ImuRawSample {
   readonly elapsedMs: number;
@@ -43,6 +101,12 @@ export interface NormalizedFrame {
   readonly viewerQuat: Quat;
   readonly totalG: number;
   readonly rollDeg: number;
+  readonly worldYawRad?: number | null;
+  readonly relativeYawRad?: number;
+  readonly yawRateDps?: number;
+  readonly speedKmh?: number | null;
+  readonly distanceM?: number;
+  readonly isIdle?: boolean;
 }
 
 export interface LoadedRun {
@@ -53,6 +117,13 @@ export interface LoadedRun {
   readonly durationMs: number;
   readonly frames: readonly NormalizedFrame[];
   readonly warnings: readonly string[];
+  readonly detectedLandscapeMount?: boolean;
+  readonly suggestedFlip180?: boolean;
+  readonly hasWorldYaw?: boolean;
+  readonly ridingStartMs?: number;
+  readonly neutralOffset?: RidingNeutralOffset | null;
+  readonly gpsTrack?: GpsTrack | null;
+  readonly waveform?: WaveformSeries;
 }
 
 export interface SampledPose {
@@ -60,6 +131,11 @@ export interface SampledPose {
   readonly totalG: number;
   readonly rollDeg: number;
   readonly ended: boolean;
+  readonly relativeYawRad?: number;
+  readonly yawRateDps?: number;
+  readonly speedKmh?: number | null;
+  readonly distanceM?: number;
+  readonly isIdle?: boolean;
 }
 
 export type ParseResult<T> =

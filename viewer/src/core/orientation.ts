@@ -12,7 +12,10 @@ import {
 
 const ZERO_EPS = 1e-9;
 const DEGENERATE_NORM = 1e-3;
+export const MOUNT_DEGENERATE_NORM = 0.5;
+const LANDSCAPE_WAIST_UP_X_MIN = Math.cos(Math.PI / 6);
 const RAD_TO_DEG = 180 / Math.PI;
+const TWO_PI = Math.PI * 2;
 const ID_QUAT: Quat = [1, 0, 0, 0];
 
 export interface ViewerBasis {
@@ -27,6 +30,7 @@ export interface ResolvedCalibration {
   readonly gravityRef: Vec3 | null;
   readonly basis: ViewerBasis;
   readonly warnings: readonly string[];
+  readonly detectedLandscapeMount?: boolean;
 }
 
 const dot3 = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -38,6 +42,14 @@ const cross3 = (a: Vec3, b: Vec3): Vec3 => [
 ];
 const canonSign = (q: Quat): Quat => (q[0] < 0 ? [-q[0], -q[1], -q[2], -q[3]] : q);
 const axisVec = (axis: RollAxis): Vec3 => (axis === 'X' ? [1, 0, 0] : axis === 'Y' ? [0, 1, 0] : [0, 0, 1]);
+
+export function wrapPi(rad: number): number {
+  if (!Number.isFinite(rad)) return 0;
+  let wrapped = (rad + Math.PI) % TWO_PI;
+  if (wrapped < 0) wrapped += TWO_PI;
+  wrapped -= Math.PI;
+  return wrapped <= -Math.PI ? Math.PI : wrapped;
+}
 
 function normalizeVec3(v: Vec3): Vec3 | null {
   if (!Number.isFinite(v[0]) || !Number.isFinite(v[1]) || !Number.isFinite(v[2])) return null;
@@ -68,15 +80,24 @@ export const multiplyQuat = (a: Quat, b: Quat): Quat => [
 export const worldUpInDeviceFrame = ([w, x, y, z]: Quat): Vec3 | null =>
   normalizeVec3([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]);
 
-export function removeWorldYawTwist(uRef: Vec3, unitRel: Quat): Quat {
+export function decomposeWorldYawAndTilt(
+  uRef: Vec3,
+  unitRel: Quat,
+): { readonly qTilt: Quat; readonly worldYawRad: number } {
   const d = unitRel[1] * uRef[0] + unitRel[2] * uRef[1] + unitRel[3] * uRef[2];
   const twist = normalizeQuat([unitRel[0], d * uRef[0], d * uRef[1], d * uRef[2]]) ?? ID_QUAT;
-  return canonSign(normalizeQuat(multiplyQuat(conjugateQuat(twist), unitRel)) ?? ID_QUAT);
+  const worldYawRad = wrapPi(2 * Math.atan2(d, unitRel[0]));
+  const qTilt = canonSign(normalizeQuat(multiplyQuat(conjugateQuat(twist), unitRel)) ?? ID_QUAT);
+  return { qTilt, worldYawRad };
 }
 
-function basisFromForwardAndUp(up: Vec3, rawForward: Vec3): ViewerBasis | null {
+export function removeWorldYawTwist(uRef: Vec3, unitRel: Quat): Quat {
+  return decomposeWorldYawAndTilt(uRef, unitRel).qTilt;
+}
+
+function basisFromForwardAndUp(up: Vec3, rawForward: Vec3, minHorizNorm = DEGENERATE_NORM): ViewerBasis | null {
   const horiz = projectPerp(rawForward, up);
-  if (norm3(horiz) < DEGENERATE_NORM) return null;
+  if (norm3(horiz) < minHorizNorm) return null;
   const forward = normalizeVec3(horiz);
   const right = forward ? normalizeVec3(cross3(forward, up)) : null;
   return forward && right ? { right, up, forward } : null;
@@ -84,7 +105,7 @@ function basisFromForwardAndUp(up: Vec3, rawForward: Vec3): ViewerBasis | null {
 
 export function buildViewerBasis(uRef: Vec3, mount: MountPosition): ViewerBasis | null {
   const up = normalizeVec3(uRef);
-  return up ? basisFromForwardAndUp(up, axisVec(rollAxisForMount(mount))) : null;
+  return up ? basisFromForwardAndUp(up, axisVec(rollAxisForMount(mount)), MOUNT_DEGENERATE_NORM) : null;
 }
 
 export function resolveCalibrationRef(
@@ -124,15 +145,23 @@ export function resolveCalibrationRef(
 
   if (uRef === null) return { ok: false, error: '基準姿勢の鉛直軸を算出できませんでした。' };
 
+  let detectedLandscapeMount = false;
   let basis = buildViewerBasis(uRef, mount);
   if (basis === null) {
-    const fallbackAxis: Vec3 = Math.abs(uRef[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-    basis = basisFromForwardAndUp(uRef, fallbackAxis);
-    if (basis === null) return { ok: false, error: '座標基底の構築に失敗しました。' };
-    warnings.push('装着軸が重力方向と平行に近いため代替座標軸を使用しました。');
+    if (mount === 'Waist' && Math.abs(uRef[0]) >= LANDSCAPE_WAIST_UP_X_MIN) {
+      basis = basisFromForwardAndUp(uRef, [0, 1, 0], DEGENERATE_NORM);
+      if (basis === null) return { ok: false, error: '座標基底の構築に失敗しました。' };
+      detectedLandscapeMount = true;
+      warnings.push('横向き腰装着を自動検出しました（端末長辺 Y 軸を基準に補正しています）。');
+    } else {
+      const fallbackAxis: Vec3 = Math.abs(uRef[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      basis = basisFromForwardAndUp(uRef, fallbackAxis, DEGENERATE_NORM);
+      if (basis === null) return { ok: false, error: '座標基底の構築に失敗しました。' };
+      warnings.push('装着軸が重力方向と平行に近いため代替座標軸を使用しました。');
+    }
   }
 
-  return { ok: true, value: { source, quaternionRef, gravityRef, basis, warnings }, warnings };
+  return { ok: true, value: { source, quaternionRef, gravityRef, basis, warnings, detectedLandscapeMount }, warnings };
 }
 
 export function mapTiltToViewerQuat(qTilt: Quat, basis: ViewerBasis): Quat {
@@ -154,13 +183,16 @@ function shortestArcQuat(fromUnit: Vec3, toUnit: Vec3): Quat {
 export function computeSampleViewerQuat(
   sample: ImuRawSample,
   calibration: ResolvedCalibration,
-): { readonly viewerQuat: Quat; readonly rollDeg: number } | null {
+): { readonly viewerQuat: Quat; readonly rollDeg: number; readonly worldYawRad: number | null } | null {
   let qTilt: Quat;
+  let worldYawRad: number | null = null;
   if (calibration.quaternionRef !== null && sample.quaternion !== null) {
     const unitCurr = normalizeQuat(sample.quaternion);
     if (unitCurr === null) return null;
     const qRel = canonSign(normalizeQuat(multiplyQuat(conjugateQuat(calibration.quaternionRef), unitCurr)) ?? ID_QUAT);
-    qTilt = removeWorldYawTwist(calibration.basis.up, qRel);
+    const decomposed = decomposeWorldYawAndTilt(calibration.basis.up, qRel);
+    qTilt = decomposed.qTilt;
+    worldYawRad = decomposed.worldYawRad;
   } else if (calibration.gravityRef !== null && sample.gravity !== null) {
     const gCurr = normalizeVec3(sample.gravity);
     if (gCurr === null) return null;
@@ -173,6 +205,7 @@ export function computeSampleViewerQuat(
   return {
     viewerQuat: mapTiltToViewerQuat(qTilt, calibration.basis),
     rollDeg: 2 * Math.atan2(vDotH, qTilt[0]) * RAD_TO_DEG,
+    worldYawRad,
   };
 }
 
