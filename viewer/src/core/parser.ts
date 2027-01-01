@@ -1,5 +1,7 @@
+import { normalizeDownsampledGps } from './gps';
 import {
   normalizeMountPosition,
+  type GpsRawPoint,
   type ImuRawSample,
   type ParseResult,
   type Quat,
@@ -20,11 +22,14 @@ export interface ParsedImuCsv {
   readonly totalDataRows: number;
   readonly droppedRows: number;
   readonly estimatedSampleRateHz: number | null;
+  readonly baseElapsedMs: number;
 }
 
 export interface ParsedAiBundle {
   readonly metadata: SessionMetadata;
   readonly samples: readonly ImuRawSample[];
+  readonly baseElapsedMs: number;
+  readonly downsampledGps: readonly GpsRawPoint[];
 }
 
 export interface FileEntryLike {
@@ -36,6 +41,7 @@ export interface PairedSlotInput<T extends FileEntryLike> {
   readonly slot: RunSlot;
   readonly primaryFile: T;
   readonly summaryFile: T | null;
+  readonly gpsFile?: T | null;
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -154,7 +160,7 @@ function collectMonotonicSamples(rows: readonly RawRowInput[]) {
       quaternion: row.quaternion,
     });
   }
-  return { samples, incompleteDropped, nonMonotonicDropped };
+  return { samples, incompleteDropped, nonMonotonicDropped, baseElapsedMs: baseElapsedMs ?? 0 };
 }
 
 export function parseImuCsv(text: string): ParseResult<ParsedImuCsv> {
@@ -192,7 +198,7 @@ export function parseImuCsv(text: string): ParseResult<ParsedImuCsv> {
     });
   }
 
-  const { samples, incompleteDropped, nonMonotonicDropped } = collectMonotonicSamples(rawRows);
+  const { samples, incompleteDropped, nonMonotonicDropped, baseElapsedMs } = collectMonotonicSamples(rawRows);
   if (samples.length === 0) return fail('imu.csv に有効な姿勢サンプルが含まれていません。');
 
   const warnings: string[] = [];
@@ -206,6 +212,7 @@ export function parseImuCsv(text: string): ParseResult<ParsedImuCsv> {
       totalDataRows,
       droppedRows: incompleteDropped + nonMonotonicDropped,
       estimatedSampleRateHz: estimateSampleRateHz(samples),
+      baseElapsedMs,
     },
     warnings,
   };
@@ -284,21 +291,26 @@ export function parseAiBundleJson(text: string): ParseResult<ParsedAiBundle> {
       : { rawElapsedMs: null, linearAccel: null, gravity: null, gyroRadPerSec: null, quaternion: null },
   );
 
-  const { samples, incompleteDropped, nonMonotonicDropped } = collectMonotonicSamples(rawRows);
+  const { samples, incompleteDropped, nonMonotonicDropped, baseElapsedMs } = collectMonotonicSamples(rawRows);
   if (samples.length === 0) return fail('ai_bundle.json に有効な IMU サンプルが含まれていません。');
+  const downsampledGps = normalizeDownsampledGps(parsed.downsampled_gps);
   const dropped = incompleteDropped + nonMonotonicDropped;
   const warnings =
     dropped > 0
       ? [...summaryWarnings, `ai_bundle.json 内の不正または逆行した ${dropped} 行をスキップしました。`]
       : [...summaryWarnings];
-  return { ok: true, value: { metadata, samples }, warnings };
+  return { ok: true, value: { metadata, samples, baseElapsedMs, downsampledGps }, warnings };
 }
 
+const GPS_CSV_RE = /(?:^|_)gps\.csv$/i;
 const NON_IMU_CSV_RE = /(?:^|_)(gps|baro|hr|markers|daily_sessions)\.csv$|^carvo_daily_.*\.csv$/i;
 
-function classifyFileName(name: string): 'imu' | 'summary' | 'ai_bundle' | null {
+function classifyFileName(name: string, allowGps: boolean): 'imu' | 'summary' | 'ai_bundle' | 'gps' | null {
   const lower = name.toLowerCase();
-  if (lower.endsWith('.csv')) return NON_IMU_CSV_RE.test(lower) ? null : 'imu';
+  if (lower.endsWith('.csv')) {
+    if (allowGps && GPS_CSV_RE.test(lower)) return 'gps';
+    return NON_IMU_CSV_RE.test(lower) ? null : 'imu';
+  }
   if (lower.endsWith('.json')) {
     if (lower.includes('history_summary')) return null;
     if (lower.includes('ai_bundle')) return 'ai_bundle';
@@ -310,75 +322,105 @@ function classifyFileName(name: string): 'imu' | 'summary' | 'ai_bundle' | null 
 const extractPrefix = (name: string): string | null =>
   DIRECT_SHARE_PREFIX_RE.exec(name)?.[1].toLowerCase() ?? null;
 
-export function pairDroppedFiles<T extends FileEntryLike>(
+function pairSidecarFiles<T extends FileEntryLike>(
+  runs: readonly { primaryFile: T; summaryFile: T | null; gpsFile: T | null }[],
+  sidecars: readonly T[],
+  field: 'summaryFile' | 'gpsFile',
+  label: string,
+  warnings: string[],
+): void {
+  const remaining = [...sidecars];
+  for (const run of runs) {
+    const prefix = extractPrefix(run.primaryFile.name);
+    const idx = prefix === null ? -1 : remaining.findIndex((s) => extractPrefix(s.name) === prefix);
+    if (idx >= 0) run[field] = remaining.splice(idx, 1)[0];
+  }
+  if (remaining.length === 0) return;
+
+  const unpaired = runs.filter((run) => run[field] === null);
+  if (unpaired.length === 1 && remaining.length === 1) {
+    const imuPrefix = extractPrefix(unpaired[0].primaryFile.name);
+    const sidePrefix = extractPrefix(remaining[0].name);
+    if (imuPrefix === null || sidePrefix === null || imuPrefix === sidePrefix) {
+      unpaired[0][field] = remaining.pop() ?? null;
+    } else {
+      warnings.push(`imu.csv と ${label} のセッションプレフィックスが一致しないため自動ペアリングをスキップしました。`);
+    }
+  } else if (unpaired.length > 1) {
+    warnings.push(
+      `複数の imu.csv と ${label} の対応を一意に判定できないため、${label} の自動紐付けをスキップしました。各スロットへ個別に投入してください。`,
+    );
+  } else {
+    warnings.push(`対応する imu.csv が見つからない ${label} を無視しました。`);
+  }
+}
+
+export function pairSessionFiles<T extends FileEntryLike>(
   files: readonly T[],
   existingPrimary: boolean,
+  options?: { readonly allowGps?: boolean },
 ): ParseResult<readonly PairedSlotInput<T>[]> {
   if (files.length === 0) return fail('ファイルが選択されていません。');
+  const allowGps = options?.allowGps ?? true;
 
   const imuFiles: T[] = [];
   const bundleFiles: T[] = [];
   const summaryFiles: T[] = [];
+  const gpsFiles: T[] = [];
 
   for (const file of files) {
     if (file.size > MAX_FILE_BYTES) {
       return fail(`ファイルサイズが上限（50 MB）を超えています: ${file.name}`);
     }
-    const kind = classifyFileName(file.name);
+    const kind = classifyFileName(file.name, allowGps);
     if (kind === null) {
-      return fail(`未対応のファイル形式です（imu.csv / summary.json / ai_bundle.json に対応）: ${file.name}`);
+      const supported = allowGps
+        ? 'imu.csv / summary.json / gps.csv / ai_bundle.json'
+        : 'imu.csv / summary.json / ai_bundle.json';
+      return fail(`未対応のファイル形式です（${supported} に対応）: ${file.name}`);
     }
     if (kind === 'imu') imuFiles.push(file);
     else if (kind === 'ai_bundle') bundleFiles.push(file);
+    else if (kind === 'gps') gpsFiles.push(file);
     else summaryFiles.push(file);
   }
 
   const runCount = imuFiles.length + bundleFiles.length;
   if (runCount === 0) {
-    return fail('summary.json のみでは表示できません。imu.csv または ai_bundle.json を一緒に投入してください。');
+    const onlyLabel = gpsFiles.length > 0 && summaryFiles.length === 0 ? 'gps.csv' : 'summary.json / gps.csv';
+    return fail(`${onlyLabel} のみでは表示できません。imu.csv または ai_bundle.json を一緒に投入してください。`);
   }
   if (runCount > 2) return fail('読み込めるランは最大 2 本までです。');
 
   const warnings: string[] = [];
-  const remainingSummaries = [...summaryFiles];
-  const pairedRuns = imuFiles.map((imuFile) => {
-    const prefix = extractPrefix(imuFile.name);
-    const idx =
-      prefix === null ? -1 : remainingSummaries.findIndex((s) => extractPrefix(s.name) === prefix);
-    return { primaryFile: imuFile, summaryFile: idx >= 0 ? remainingSummaries.splice(idx, 1)[0] : null };
-  });
+  const pairedRuns: { primaryFile: T; summaryFile: T | null; gpsFile: T | null }[] = imuFiles.map((imuFile) => ({
+    primaryFile: imuFile,
+    summaryFile: null,
+    gpsFile: null,
+  }));
 
-  if (remainingSummaries.length > 0) {
-    const unpairedImus = pairedRuns.filter((run) => run.summaryFile === null);
-    if (unpairedImus.length === 1 && remainingSummaries.length === 1) {
-      const imuPrefix = extractPrefix(unpairedImus[0].primaryFile.name);
-      const sumPrefix = extractPrefix(remainingSummaries[0].name);
-      if (imuPrefix === null || sumPrefix === null || imuPrefix === sumPrefix) {
-        unpairedImus[0].summaryFile = remainingSummaries.pop() ?? null;
-      } else {
-        warnings.push('imu.csv と summary.json のセッションプレフィックスが一致しないため自動ペアリングをスキップしました。');
-      }
-    } else if (unpairedImus.length > 1) {
-      warnings.push(
-        '複数の imu.csv と summary.json の対応を一意に判定できないため、summary.json の自動紐付けをスキップしました。各スロットへ個別に投入してください。',
-      );
-    } else {
-      warnings.push('対応する imu.csv が見つからない summary.json を無視しました。');
-    }
-  }
+  pairSidecarFiles(pairedRuns, summaryFiles, 'summaryFile', 'summary.json', warnings);
+  if (allowGps) pairSidecarFiles(pairedRuns, gpsFiles, 'gpsFile', 'gps.csv', warnings);
 
   for (const bundleFile of bundleFiles) {
-    pairedRuns.push({ primaryFile: bundleFile, summaryFile: null });
+    pairedRuns.push({ primaryFile: bundleFile, summaryFile: null, gpsFile: null });
   }
 
   const slots: RunSlot[] = pairedRuns.length === 1 && existingPrimary ? ['ghost'] : ['primary', 'ghost'];
   return {
     ok: true,
-    value: pairedRuns.map((run, i) => ({
-      slot: slots[i],
-      primaryFile: run.primaryFile,
-      summaryFile: run.summaryFile,
-    })),
+    value: pairedRuns.map((run, i) =>
+      allowGps
+        ? { slot: slots[i], primaryFile: run.primaryFile, summaryFile: run.summaryFile, gpsFile: run.gpsFile }
+        : { slot: slots[i], primaryFile: run.primaryFile, summaryFile: run.summaryFile },
+    ),
     warnings,
   };
+}
+
+export function pairDroppedFiles<T extends FileEntryLike>(
+  files: readonly T[],
+  existingPrimary: boolean,
+): ParseResult<readonly PairedSlotInput<T>[]> {
+  return pairSessionFiles(files, existingPrimary, { allowGps: false });
 }
