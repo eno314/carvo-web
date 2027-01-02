@@ -1,5 +1,15 @@
+import {
+  buildWaveformSeries,
+  computeLocalFallLineYaw,
+  computeRidingNeutralOffset,
+  computeVerticalYawRateDps,
+  detectIdleSegments,
+  estimateAxisFlipHint,
+} from './fallLine';
+import { buildGpsTrack, computeCumulativeDistanceM, sampleGpsAtTime } from './gps';
 import { computeSampleViewerQuat, resolveCalibrationRef } from './orientation';
 import type {
+  GpsRawPoint,
   ImuRawSample,
   LoadedRun,
   NormalizedFrame,
@@ -59,6 +69,8 @@ export function buildLoadedRun(params: {
   readonly estimatedSampleRateHz: number | null;
   readonly totalSourceRows?: number;
   readonly baseWarnings?: readonly string[];
+  readonly gpsPoints?: readonly GpsRawPoint[];
+  readonly imuBaseElapsedMs?: number;
 }): ParseResult<LoadedRun> {
   const calRes = resolveCalibrationRef(params.samples, params.metadata);
   if (!calRes.ok) return calRes;
@@ -68,15 +80,50 @@ export function buildLoadedRun(params: {
       ? params.estimatedSampleRateHz
       : (params.metadata?.sampleRateHz ?? params.estimatedSampleRateHz);
   const gSeries = computeTotalGSeries(params.samples, effectiveRateHz);
+  const gpsTrack = params.gpsPoints ? buildGpsTrack(params.gpsPoints, params.imuBaseElapsedMs ?? 0) : null;
 
-  const frames: NormalizedFrame[] = [];
+  const elapsedArr: number[] = [];
+  const totalGArr: number[] = [];
+  const rollArr: number[] = [];
+  const worldYawArr: (number | null)[] = [];
+  const yawRateArr: number[] = [];
+  const gyroMagArr: number[] = [];
+  const speedArr: (number | null)[] = [];
+  const quats: NormalizedFrame['viewerQuat'][] = [];
+
   for (let i = 0; i < params.samples.length; i++) {
-    const pose = computeSampleViewerQuat(params.samples[i], calRes.value);
-    if (pose !== null) {
-      frames.push({ elapsedMs: params.samples[i].elapsedMs, viewerQuat: pose.viewerQuat, totalG: gSeries[i], rollDeg: pose.rollDeg });
-    }
+    const s = params.samples[i];
+    const pose = computeSampleViewerQuat(s, calRes.value);
+    if (pose === null) continue;
+    elapsedArr.push(s.elapsedMs);
+    totalGArr.push(gSeries[i]);
+    rollArr.push(pose.rollDeg);
+    worldYawArr.push(pose.worldYawRad);
+    yawRateArr.push(computeVerticalYawRateDps(s, calRes.value.basis.up));
+    const w = s.gyroRadPerSec;
+    gyroMagArr.push(w ? Math.hypot(w[0], w[1], w[2]) : 0);
+    speedArr.push(gpsTrack ? (sampleGpsAtTime(gpsTrack, s.elapsedMs)?.speedKmh ?? null) : null);
+    quats.push(pose.viewerQuat);
   }
-  if (frames.length === 0) return { ok: false, error: '有効な姿勢フレームを生成できませんでした。' };
+  if (elapsedArr.length === 0) return { ok: false, error: '有効な姿勢フレームを生成できませんでした。' };
+
+  const { isIdle, ridingStartMs } = detectIdleSegments({
+    elapsedMs: elapsedArr, totalG: totalGArr, gyroMagRadPerSec: gyroMagArr, speedKmh: speedArr,
+  });
+  const relYawArr = computeLocalFallLineYaw(elapsedArr, worldYawArr, isIdle);
+  const distArr = computeCumulativeDistanceM(elapsedArr, speedArr, isIdle);
+  const frames: NormalizedFrame[] = elapsedArr.map((elapsedMs, i) => ({
+    elapsedMs,
+    viewerQuat: quats[i],
+    totalG: totalGArr[i],
+    rollDeg: rollArr[i],
+    worldYawRad: worldYawArr[i],
+    relativeYawRad: relYawArr[i],
+    yawRateDps: yawRateArr[i],
+    speedKmh: speedArr[i],
+    distanceM: distArr[i],
+    isIdle: isIdle[i],
+  }));
 
   const durationMs = frames[frames.length - 1].elapsedMs;
   const warnings = [...(params.baseWarnings ?? []), ...calRes.value.warnings];
@@ -110,6 +157,13 @@ export function buildLoadedRun(params: {
       durationMs,
       frames,
       warnings,
+      detectedLandscapeMount: calRes.value.detectedLandscapeMount ?? false,
+      suggestedFlip180: estimateAxisFlipHint(rollArr, yawRateArr, isIdle),
+      hasWorldYaw: worldYawArr.some((y) => y !== null),
+      ridingStartMs,
+      neutralOffset: computeRidingNeutralOffset(frames.map((f) => ({ viewerQuat: f.viewerQuat, isIdle: f.isIdle === true }))),
+      gpsTrack,
+      waveform: buildWaveformSeries(frames),
     },
     warnings,
   };

@@ -5,6 +5,7 @@ import {
   type CameraPreset,
   type LoadedRun,
   type PlaybackSpeed,
+  type RidingNeutralOffset,
   type SampledPose,
 } from './types';
 
@@ -44,6 +45,18 @@ export function formatPoseReadout(
   return [formatPose('Primary', primaryPose), formatPose('Ghost', ghostPose)]
     .filter((entry): entry is string => entry !== null)
     .join('  |  ');
+}
+
+export function formatSpeedKmh(speedKmh: number | null | undefined): string {
+  if (speedKmh === null || speedKmh === undefined || !Number.isFinite(speedKmh)) return '-- km/h';
+  return `${speedKmh.toFixed(1)} km/h`;
+}
+
+export function formatNeutralOffsetBadge(offset: RidingNeutralOffset | null | undefined): string {
+  if (!offset) return '';
+  const rSign = offset.rollOffsetDeg >= 0 ? '+' : '';
+  const pSign = offset.pitchOffsetDeg >= 0 ? '+' : '';
+  return `補正中: Roll ${rSign}${offset.rollOffsetDeg.toFixed(0)}° / Pitch ${pSign}${offset.pitchOffsetDeg.toFixed(0)}°`;
 }
 
 export function parseCameraPreset(raw: string | undefined): CameraPreset | null {
