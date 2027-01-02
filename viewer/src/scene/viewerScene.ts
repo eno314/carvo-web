@@ -88,7 +88,7 @@ export function createViewerScene(options: {
   keyLight.position.set(3, 5, 4);
   const rimLight = new THREE.DirectionalLight(0x22d3ee, 0.7);
   rimLight.position.set(-4, 2, -3);
-  const grid = new THREE.GridHelper(GRID_SIZE, GRID_DIVISIONS, 0x30363d, 0x1c222a);
+  const grid = new THREE.GridHelper(GRID_SIZE, GRID_DIVISIONS, 0x242c36, 0x242c36);
   const primaryRig = createRiderRig({ color: 0x22d3ee, opacity: 0.95, wireframe: false });
   const ghostRig = createRiderRig({ color: 0xf59e0b, opacity: 0.38, wireframe: true });
   scene.add(new THREE.AmbientLight(0xffffff, 0.65), keyLight, rimLight, grid, primaryRig.root, ghostRig.root);
