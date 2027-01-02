@@ -1,5 +1,6 @@
 import { slerpQuat } from './orientation';
-import type { LoadedRun, PlaybackSpeed, SampledPose } from './types';
+import { lerpAngleRad } from './viewAdjust';
+import type { LoadedRun, NormalizedFrame, PlaybackSpeed, SampledPose } from './types';
 
 export interface PlaybackState {
   readonly mode: 'preview' | 'loaded';
@@ -43,17 +44,38 @@ export const togglePlayback = (state: PlaybackState): PlaybackState => ({
   isPlaying: !state.isPlaying,
 });
 
+const lerpOpt = (a: number | undefined, b: number | undefined, t: number): number | undefined =>
+  a !== undefined && b !== undefined ? a + (b - a) * t : (a ?? b);
+
+const lerpSpeed = (a: number | null | undefined, b: number | null | undefined, t: number): number | null | undefined => {
+  if (a === undefined && b === undefined) return undefined;
+  if (a !== null && a !== undefined && b !== null && b !== undefined) return a + (b - a) * t;
+  return a ?? b ?? null;
+};
+
+function frameToPose(f: NormalizedFrame, ended: boolean): SampledPose {
+  return {
+    viewerQuat: f.viewerQuat,
+    totalG: f.totalG,
+    rollDeg: f.rollDeg,
+    ended,
+    ...(f.relativeYawRad !== undefined ? { relativeYawRad: f.relativeYawRad } : {}),
+    ...(f.yawRateDps !== undefined ? { yawRateDps: f.yawRateDps } : {}),
+    ...(f.speedKmh !== undefined ? { speedKmh: f.speedKmh } : {}),
+    ...(f.distanceM !== undefined ? { distanceM: f.distanceM } : {}),
+    ...(f.isIdle !== undefined ? { isIdle: f.isIdle } : {}),
+  };
+}
+
 export function sampleRunAtTime(run: LoadedRun, timeMs: number): SampledPose {
   const frames = run.frames;
   const safeTime = Number.isFinite(timeMs) ? timeMs : 0;
 
   if (frames.length === 1 || safeTime <= frames[0].elapsedMs) {
-    const first = frames[0];
-    return { viewerQuat: first.viewerQuat, totalG: first.totalG, rollDeg: first.rollDeg, ended: safeTime > run.durationMs };
+    return frameToPose(frames[0], safeTime > run.durationMs);
   }
   if (safeTime >= run.durationMs) {
-    const last = frames[frames.length - 1];
-    return { viewerQuat: last.viewerQuat, totalG: last.totalG, rollDeg: last.rollDeg, ended: true };
+    return frameToPose(frames[frames.length - 1], true);
   }
 
   let lo = 0;
@@ -68,11 +90,24 @@ export function sampleRunAtTime(run: LoadedRun, timeMs: number): SampledPose {
   const f1 = frames[hi];
   const span = f1.elapsedMs - f0.elapsedMs;
   const alpha = span > 0 ? (safeTime - f0.elapsedMs) / span : 0;
+  const relYaw =
+    f0.relativeYawRad !== undefined && f1.relativeYawRad !== undefined
+      ? lerpAngleRad(f0.relativeYawRad, f1.relativeYawRad, alpha)
+      : (f0.relativeYawRad ?? f1.relativeYawRad);
+  const speedKmh = lerpSpeed(f0.speedKmh, f1.speedKmh, alpha);
+  const yawRateDps = lerpOpt(f0.yawRateDps, f1.yawRateDps, alpha);
+  const distanceM = lerpOpt(f0.distanceM, f1.distanceM, alpha);
+  const isIdle = f0.isIdle !== undefined || f1.isIdle !== undefined ? (alpha < 0.5 ? f0.isIdle : f1.isIdle) : undefined;
 
   return {
     viewerQuat: slerpQuat(f0.viewerQuat, f1.viewerQuat, alpha),
     totalG: f0.totalG + (f1.totalG - f0.totalG) * alpha,
     rollDeg: f0.rollDeg + (f1.rollDeg - f0.rollDeg) * alpha,
     ended: false,
+    ...(relYaw !== undefined ? { relativeYawRad: relYaw } : {}),
+    ...(yawRateDps !== undefined ? { yawRateDps } : {}),
+    ...(speedKmh !== undefined ? { speedKmh } : {}),
+    ...(distanceM !== undefined ? { distanceM } : {}),
+    ...(isIdle !== undefined ? { isIdle } : {}),
   };
 }
