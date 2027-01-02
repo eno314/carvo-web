@@ -81,6 +81,8 @@ export function buildLoadedRun(params: {
       : (params.metadata?.sampleRateHz ?? params.estimatedSampleRateHz);
   const gSeries = computeTotalGSeries(params.samples, effectiveRateHz);
   const gpsTrack = params.gpsPoints ? buildGpsTrack(params.gpsPoints, params.imuBaseElapsedMs ?? 0) : null;
+  const gpsStartMs = gpsTrack ? gpsTrack.points[0].elapsedMs : Infinity;
+  const gpsEndMs = gpsTrack ? gpsTrack.points[gpsTrack.points.length - 1].elapsedMs : -Infinity;
 
   const elapsedArr: number[] = [];
   const totalGArr: number[] = [];
@@ -102,7 +104,8 @@ export function buildLoadedRun(params: {
     yawRateArr.push(computeVerticalYawRateDps(s, calRes.value.basis.up));
     const w = s.gyroRadPerSec;
     gyroMagArr.push(w ? Math.hypot(w[0], w[1], w[2]) : 0);
-    speedArr.push(gpsTrack ? (sampleGpsAtTime(gpsTrack, s.elapsedMs)?.speedKmh ?? null) : null);
+    const inGpsRange = gpsTrack !== null && s.elapsedMs >= gpsStartMs && s.elapsedMs <= gpsEndMs;
+    speedArr.push(inGpsRange ? (sampleGpsAtTime(gpsTrack, s.elapsedMs)?.speedKmh ?? null) : null);
     quats.push(pose.viewerQuat);
   }
   if (elapsedArr.length === 0) return { ok: false, error: '有効な姿勢フレームを生成できませんでした。' };
@@ -161,7 +164,7 @@ export function buildLoadedRun(params: {
       suggestedFlip180: estimateAxisFlipHint(rollArr, yawRateArr, isIdle),
       hasWorldYaw: worldYawArr.some((y) => y !== null),
       ridingStartMs,
-      neutralOffset: computeRidingNeutralOffset(frames.map((f) => ({ viewerQuat: f.viewerQuat, isIdle: f.isIdle === true }))),
+      neutralOffset: computeRidingNeutralOffset(frames),
       gpsTrack,
       waveform: buildWaveformSeries(frames),
     },

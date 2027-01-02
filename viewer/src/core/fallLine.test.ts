@@ -215,4 +215,50 @@ describe('neutral offset, 1500-bucket waveform compression, and playback/loadFil
     expect(res.value.ridingStartMs).toBe(0);
     expect(res.value.frames[39].distanceM).toBeGreaterThan(15);
   });
+
+  it('falls back to IMU idle detection before delayed first GPS fix and guards non-finite waveform buckets', () => {
+    const qRef = axisAngleQuat([1, 0, 0], 90);
+    // 0..4.0s stationary (IMU idle), 4.0..8.0s active riding; GPS first locks late at t=5.0s with 25 km/h
+    const samples: ImuRawSample[] = Array.from({ length: 80 }, (_, i) => {
+      const tMs = i * 100;
+      const riding = tMs >= 4000;
+      return {
+        elapsedMs: tMs,
+        linearAccel: riding ? [0, 3.0, 0] : [0, 0, 0],
+        gravity: [0, STANDARD_GRAVITY, 0],
+        gyroRadPerSec: riding ? [0, 0.9, 0] : [0, 0, 0],
+        quaternion: qRef,
+      };
+    });
+    const delayedGps: GpsRawPoint[] = [
+      { rawElapsedMs: 5000, lat: 36.6500, lon: 137.8500, speedMps: 7.0, bearingDeg: 180, accuracyM: 8.0 },
+      { rawElapsedMs: 7900, lat: 36.6498, lon: 137.8500, speedMps: 7.0, bearingDeg: 180, accuracyM: 8.0 },
+    ];
+    const res = buildLoadedRun({
+      label: 'delayed-gps.csv',
+      sourceKind: 'imu_csv',
+      samples,
+      metadata: null,
+      estimatedSampleRateHz: 10,
+      gpsPoints: delayedGps,
+      imuBaseElapsedMs: 0,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    // Before GPS lock (t < 5000), speedKmh must be null (not clamped to 25.2 km/h) so IMU detects leading idle!
+    expect(res.value.frames[0].speedKmh).toBeNull();
+    expect(res.value.frames[0].isIdle).toBe(true);
+    expect(res.value.frames[0].distanceM).toBe(0);
+    expect(res.value.frames[20].distanceM).toBe(0);
+    expect(res.value.ridingStartMs).toBeGreaterThanOrEqual(3000);
+
+    // Non-finite yawRateDps bucket must never leak Infinity into maxAbsYawRateDps
+    const nanWf = buildWaveformSeries([
+      { elapsedMs: 0, viewerQuat: [1, 0, 0, 0], totalG: Number.NaN, rollDeg: 0, yawRateDps: Number.NaN, isIdle: false },
+    ]);
+    expect(Number.isFinite(nanWf.maxAbsYawRateDps)).toBe(true);
+    expect(nanWf.maxAbsYawRateDps).toBe(0);
+    expect(nanWf.buckets[0].minYawRateDps).toBe(0);
+    expect(nanWf.buckets[0].maxYawRateDps).toBe(0);
+  });
 });

@@ -154,29 +154,39 @@ export function computeLocalFallLineYaw(
   return out;
 }
 
-const percentile = (sorted: readonly number[], p: number): number =>
-  sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * p)))];
+const percentile = (sorted: ArrayLike<number>, len: number, p: number): number =>
+  sorted[Math.min(len - 1, Math.max(0, Math.floor((len - 1) * p)))];
 
 export function computeRidingNeutralOffset(
-  frames: readonly { readonly viewerQuat: Quat; readonly isIdle: boolean }[],
+  frames: readonly { readonly viewerQuat: Quat; readonly isIdle?: boolean }[],
 ): RidingNeutralOffset | null {
-  if (frames.length === 0) return null;
-  const active = frames.filter((f) => !f.isIdle);
-  const pool = active.length > 0 ? active : frames;
-  const stride = Math.max(1, Math.ceil(pool.length / MAX_NEUTRAL_SAMPLES));
-  const rolls: number[] = [];
-  const pitches: number[] = [];
-  for (let i = 0; i < pool.length; i += stride) {
-    const q = normalizeQuat(pool[i].viewerQuat) ?? ID_QUAT;
-    const sign = q[0] < 0 ? -1 : 1;
-    const w = sign * q[0], x = sign * q[1], z = sign * q[3];
-    rolls.push(2 * Math.atan2(-z, w));
-    pitches.push(2 * Math.atan2(x, w));
-  }
-  rolls.sort((a, b) => a - b);
-  pitches.sort((a, b) => a - b);
-  const rollRad = rolls.length >= 5 ? (percentile(rolls, 0.1) + percentile(rolls, 0.9)) / 2 : percentile(rolls, 0.5);
-  const pitchRad = percentile(pitches, 0.5);
+  const n = frames.length;
+  if (n === 0) return null;
+  const stride = Math.max(1, Math.ceil(n / MAX_NEUTRAL_SAMPLES));
+  const maxSamples = Math.ceil(n / stride);
+  const rolls = new Float64Array(maxSamples);
+  const pitches = new Float64Array(maxSamples);
+  let count = 0;
+
+  const collect = (includeIdle: boolean): void => {
+    for (let i = 0; i < n && count < maxSamples; i += stride) {
+      if (!includeIdle && frames[i].isIdle === true) continue;
+      const q = normalizeQuat(frames[i].viewerQuat) ?? ID_QUAT;
+      const sign = q[0] < 0 ? -1 : 1;
+      const w = sign * q[0], x = sign * q[1], z = sign * q[3];
+      rolls[count] = 2 * Math.atan2(-z, w);
+      pitches[count] = 2 * Math.atan2(x, w);
+      count++;
+    }
+  };
+  collect(false);
+  if (count === 0) collect(true);
+  if (count === 0) return null;
+
+  const rSlice = rolls.subarray(0, count).sort();
+  const pSlice = pitches.subarray(0, count).sort();
+  const rollRad = count >= 5 ? (percentile(rSlice, count, 0.1) + percentile(rSlice, count, 0.9)) / 2 : percentile(rSlice, count, 0.5);
+  const pitchRad = percentile(pSlice, count, 0.5);
   const qRoll: Quat = [Math.cos(rollRad / 2), 0, 0, -Math.sin(rollRad / 2)];
   const qPitch: Quat = [Math.cos(pitchRad / 2), Math.sin(pitchRad / 2), 0, 0];
   const qNeutral = normalizeQuat(multiplyQuat(qPitch, qRoll)) ?? ID_QUAT;
@@ -221,23 +231,27 @@ export function buildWaveformSeries(frames: readonly NormalizedFrame[], maxBucke
     for (let i = startIdx; i < endIdx; i++) {
       const f = frames[i];
       const yr = f.yawRateDps ?? 0;
-      if (yr < minY) minY = yr;
-      if (yr > maxY) maxY = yr;
-      if (f.totalG > maxG) maxG = f.totalG;
+      if (Number.isFinite(yr)) {
+        if (yr < minY) minY = yr;
+        if (yr > maxY) maxY = yr;
+      }
+      if (Number.isFinite(f.totalG) && f.totalG > maxG) maxG = f.totalG;
       if (f.speedKmh !== null && f.speedKmh !== undefined && Number.isFinite(f.speedKmh)) {
         sumSpd += f.speedKmh; spdCnt++;
         if (f.speedKmh > maxSpeedKmh) maxSpeedKmh = f.speedKmh;
       }
       if (f.isIdle) idleCnt++;
     }
-    const absY = Math.max(Math.abs(minY), Math.abs(maxY));
+    const safeMinY = Number.isFinite(minY) ? minY : 0;
+    const safeMaxY = Number.isFinite(maxY) ? maxY : 0;
+    const absY = Math.max(Math.abs(safeMinY), Math.abs(safeMaxY));
     if (absY > maxAbsYawRateDps) maxAbsYawRateDps = absY;
     if (maxG > maxTotalG) maxTotalG = maxG;
     buckets.push({
       startMs: frames[startIdx].elapsedMs,
       endMs: frames[endIdx - 1].elapsedMs,
-      minYawRateDps: Number.isFinite(minY) ? minY : 0,
-      maxYawRateDps: Number.isFinite(maxY) ? maxY : 0,
+      minYawRateDps: safeMinY,
+      maxYawRateDps: safeMaxY,
       maxTotalG: maxG,
       avgSpeedKmh: spdCnt > 0 ? sumSpd / spdCnt : null,
       isIdle: idleCnt * 2 > endIdx - startIdx,
