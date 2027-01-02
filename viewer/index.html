@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Carvo 3D Ghost Form Comparison Viewer</title>
-  <meta name="description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
+  <meta name="description" content="ブラウザ完結で Carvo の 50Hz IMU・GPS ログ（imu.csv / summary.json / gps.csv / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="../assets/app-icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Carvo">
   <meta property="og:title" content="Carvo 3D Ghost Form Comparison Viewer">
-  <meta property="og:description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
+  <meta property="og:description" content="ブラウザ完結で Carvo の 50Hz IMU・GPS ログ（imu.csv / summary.json / gps.csv / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
   <meta property="og:url" content="https://eno314.github.io/carvo-web/viewer/">
   <meta property="og:image" content="https://eno314.github.io/carvo-web/assets/og-image.png">
   <meta property="og:image:width" content="1024">
   <meta property="og:image:height" content="500">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Carvo 3D Ghost Form Comparison Viewer">
-  <meta name="twitter:description" content="ブラウザ完結で Carvo の 50Hz IMU ログ（imu.csv / summary.json / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
+  <meta name="twitter:description" content="ブラウザ完結で Carvo の 50Hz IMU・GPS ログ（imu.csv / summary.json / gps.csv / ai_bundle.json）を重ねて比較する 3D ゴーストビューア。">
   <meta name="twitter:image" content="https://eno314.github.io/carvo-web/assets/og-image.png">
 </head>
 <body>
@@ -49,13 +49,43 @@
         <div class="slot-grid">
           <div id="slot-primary" class="slot-card" data-slot="primary">
             <div class="slot-head"><strong class="slot-title primary-dot">Primary（実体）</strong><span id="primary-ended" class="badge-ended" hidden>終了</span></div>
-            <p id="primary-meta" class="slot-meta">imu.csv (+ summary.json) / ai_bundle.json をドロップ</p>
+            <p id="primary-meta" class="slot-meta">imu.csv (+ summary.json / gps.csv) / ai_bundle.json をドロップ</p>
             <div class="btn-row"><label class="pill-btn">ファイル選択<input id="input-primary" type="file" accept=".csv,.json" multiple hidden></label><button id="clear-primary" class="pill-btn" type="button" hidden>解除</button></div>
+            <div id="primary-adjust" class="slot-adjust" hidden>
+              <div class="adjust-row">
+                <label class="yaw-label"><span>装着向き</span><input type="range" min="-180" max="180" step="5" value="0" data-slot="primary" data-adjust="yaw" aria-label="Primary 装着向きオフセット"></label>
+                <span id="primary-yaw-val" class="yaw-val">0°</span>
+                <button class="pill-btn sm-btn" type="button" data-slot="primary" data-adjust="flip180">180°反転</button>
+              </div>
+              <span id="primary-flip-hint" class="hint-badge" hidden>左右反転の可能性あり：180°反転を試す</span>
+              <div class="btn-row">
+                <button class="pill-btn sm-btn" type="button" data-slot="primary" data-stance="regular" aria-pressed="true">Regular</button>
+                <button class="pill-btn sm-btn" type="button" data-slot="primary" data-stance="goofy" aria-pressed="false">Goofy</button>
+                <button class="pill-btn sm-btn" type="button" data-slot="primary" data-adjust="relYaw" aria-pressed="true">旋回Yaw</button>
+                <button class="pill-btn sm-btn" type="button" data-slot="primary" data-adjust="neutral" aria-pressed="false">水平補正</button>
+              </div>
+              <span id="primary-neutral-badge" class="neutral-badge" hidden></span>
+            </div>
           </div>
           <div id="slot-ghost" class="slot-card" data-slot="ghost">
             <div class="slot-head"><strong class="slot-title ghost-dot">Ghost（半透明比較）</strong><span id="ghost-ended" class="badge-ended" hidden>終了</span></div>
             <p id="ghost-meta" class="slot-meta">2 本目をドロップまたは選択（任意）</p>
             <div class="btn-row"><label class="pill-btn">ファイル選択<input id="input-ghost" type="file" accept=".csv,.json" multiple hidden></label><button id="clear-ghost" class="pill-btn" type="button" hidden>解除</button></div>
+            <div id="ghost-adjust" class="slot-adjust" hidden>
+              <div class="adjust-row">
+                <label class="yaw-label"><span>装着向き</span><input type="range" min="-180" max="180" step="5" value="0" data-slot="ghost" data-adjust="yaw" aria-label="Ghost 装着向きオフセット"></label>
+                <span id="ghost-yaw-val" class="yaw-val">0°</span>
+                <button class="pill-btn sm-btn" type="button" data-slot="ghost" data-adjust="flip180">180°反転</button>
+              </div>
+              <span id="ghost-flip-hint" class="hint-badge" hidden>左右反転の可能性あり：180°反転を試す</span>
+              <div class="btn-row">
+                <button class="pill-btn sm-btn" type="button" data-slot="ghost" data-stance="regular" aria-pressed="true">Regular</button>
+                <button class="pill-btn sm-btn" type="button" data-slot="ghost" data-stance="goofy" aria-pressed="false">Goofy</button>
+                <button class="pill-btn sm-btn" type="button" data-slot="ghost" data-adjust="relYaw" aria-pressed="true">旋回Yaw</button>
+                <button class="pill-btn sm-btn" type="button" data-slot="ghost" data-adjust="neutral" aria-pressed="false">水平補正</button>
+              </div>
+              <span id="ghost-neutral-badge" class="neutral-badge" hidden></span>
+            </div>
           </div>
         </div>
         <div id="viewer-error" class="error-box" role="alert" hidden></div>
@@ -67,25 +97,41 @@
           <button class="pill-btn" type="button" data-camera="front" aria-pressed="false">正面</button>
           <button id="btn-reset-preview" class="pill-btn" type="button" hidden>プレビューへ戻す</button>
         </div>
-        <div id="playback-controls" class="playback-bar" hidden>
-          <div class="control-row">
-            <button id="btn-play-toggle" class="pill-btn primary-btn" type="button">一時停止</button>
-            <div class="btn-row" role="group" aria-label="再生速度">
-              <button class="pill-btn" type="button" data-speed="0.25" aria-pressed="false">0.25x</button>
-              <button class="pill-btn" type="button" data-speed="0.5" aria-pressed="false">0.5x</button>
-              <button class="pill-btn" type="button" data-speed="1" aria-pressed="true">1.0x</button>
-            </div>
-            <span id="time-readout" class="time-readout">0:00.0 / 0:00.0</span>
-          </div>
-          <input id="seek-bar" class="seek-bar" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置シークバー">
-          <p id="pose-readout" class="metrics-line"></p>
-        </div>
-        <p class="local-note">🔒 読み込んだファイルはブラウザメモリ内のみで処理され、外部へ送信されません。</p>
+        <p class="local-note">🔒 ドラッグで視点回転・ピンチ/ホイールでズーム可。全処理はブラウザ内で完結し外部送信されません。</p>
       </div>
       <div id="webgl-status" class="webgl-status" role="status" aria-live="polite">
         プレビューアニメーション表示中（WebGL）
       </div>
     </aside>
+
+    <section id="minimap-card" class="minimap-card" aria-label="GPS コースミニマップ" hidden>
+      <div class="panel-header">
+        <strong class="minimap-title">コース軌跡</strong>
+        <button id="btn-minimap-collapse" class="pill-btn sm-btn" type="button" aria-expanded="true" aria-controls="minimap-body">隠す</button>
+      </div>
+      <div id="minimap-body" class="minimap-body">
+        <canvas id="minimap-canvas" class="minimap-canvas" aria-label="GPS 軌跡ミニマップ"></canvas>
+        <p id="minimap-note" class="minimap-note" hidden></p>
+      </div>
+    </section>
+
+    <section id="playback-controls" class="waveform-dock" aria-label="タイムラインと波形スクラブ" hidden>
+      <div class="control-row">
+        <button id="btn-play-toggle" class="pill-btn primary-btn" type="button">一時停止</button>
+        <div class="btn-row" role="group" aria-label="再生速度">
+          <button class="pill-btn sm-btn" type="button" data-speed="0.25" aria-pressed="false">0.25x</button>
+          <button class="pill-btn sm-btn" type="button" data-speed="0.5" aria-pressed="false">0.5x</button>
+          <button class="pill-btn sm-btn" type="button" data-speed="1" aria-pressed="true">1.0x</button>
+        </div>
+        <button id="btn-jump-start" class="pill-btn sm-btn" type="button" hidden>滑走開始へ</button>
+        <span id="time-readout" class="time-readout">0:00.0 / 0:00.0</span>
+      </div>
+      <div id="waveform-wrap" class="waveform-wrap" hidden>
+        <canvas id="waveform-canvas" class="waveform-canvas" aria-label="滑走波形タイムライン"></canvas>
+      </div>
+      <input id="seek-bar" class="seek-bar" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置シークバー">
+      <p id="pose-readout" class="metrics-line"></p>
+    </section>
   </main>
 
   <script type="module" src="/src/main.ts"></script>

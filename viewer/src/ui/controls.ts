@@ -1,8 +1,11 @@
-import type { CameraPreset, LoadedRun, PlaybackSpeed, RunSlot, SampledPose } from '../core/types';
+import type { CameraPreset, LoadedRun, PlaybackSpeed, RunSlot, SampledPose, SlotViewAdjust, Stance } from '../core/types';
+import { DEFAULT_SLOT_VIEW_ADJUST } from '../core/viewAdjust';
 import {
   computeSeekBarValue,
+  formatNeutralOffsetBadge,
   formatPoseReadout,
   formatRunMeta,
+  formatSpeedKmh,
   formatTime,
   parseCameraPreset,
   parsePlaybackSpeed,
@@ -20,6 +23,8 @@ export interface ViewerUiSnapshot {
   readonly ghost: LoadedRun | null;
   readonly primaryPose: SampledPose | null;
   readonly ghostPose: SampledPose | null;
+  readonly primaryAdjust: SlotViewAdjust;
+  readonly ghostAdjust: SlotViewAdjust;
   readonly warnings: readonly string[];
 }
 
@@ -30,17 +35,22 @@ export interface ViewerUiCallbacks {
   onTogglePlay(): void;
   onChangeSpeed(speed: PlaybackSpeed): void;
   onSeek(timeMs: number): void;
+  onJumpToRidingStart(): void;
   onSelectCamera(preset: CameraPreset): void;
+  onAdjustSlot(slot: RunSlot, patch: Partial<SlotViewAdjust>): void;
 }
 
 export interface ViewerUiController {
   renderState(view: ViewerUiSnapshot): void;
+  setCollapsed(collapsed: boolean): void;
   setStatus(message: string): void;
   showError(message: string | null): void;
   dispose(): void;
 }
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
+const asSlot = (raw: string | undefined): RunSlot | null => (raw === 'primary' || raw === 'ghost' ? raw : null);
+const asStance = (raw: string | undefined): Stance | null => (raw === 'regular' || raw === 'goofy' ? raw : null);
 
 export function bindViewerUi(callbacks: ViewerUiCallbacks): ViewerUiController {
   const mainEl = byId('main');
@@ -48,6 +58,8 @@ export function bindViewerUi(callbacks: ViewerUiCallbacks): ViewerUiController {
   const modePill = byId('mode-pill');
   const panelBody = byId('panel-body');
   const collapseBtn = byId<HTMLButtonElement>('btn-collapse');
+  const minimapBody = byId('minimap-body');
+  const minimapCollapseBtn = byId<HTMLButtonElement>('btn-minimap-collapse');
   const primarySlotEl = byId('slot-primary');
   const ghostSlotEl = byId('slot-ghost');
   const primaryMeta = byId('primary-meta');
@@ -63,18 +75,35 @@ export function bindViewerUi(callbacks: ViewerUiCallbacks): ViewerUiController {
   const warnEl = byId('viewer-warnings');
   const playbackEl = byId('playback-controls');
   const playBtn = byId<HTMLButtonElement>('btn-play-toggle');
+  const jumpStartBtn = byId<HTMLButtonElement>('btn-jump-start');
   const seekBar = byId<HTMLInputElement>('seek-bar');
   const timeEl = byId('time-readout');
   const poseEl = byId('pose-readout');
   const cameraBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-camera]'));
   const speedBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-speed]'));
+  const yawInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[data-adjust="yaw"]'));
+  const flipBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-adjust="flip180"]'));
+  const relYawBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-adjust="relYaw"]'));
+  const neutralBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-adjust="neutral"]'));
+  const stanceBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-stance]'));
 
   let lastDurationMs = 0, lastStatusText = '', lastWarningsKey = '';
+  const lastAdjust: Record<RunSlot, SlotViewAdjust> = {
+    primary: { ...DEFAULT_SLOT_VIEW_ADJUST },
+    ghost: { ...DEFAULT_SLOT_VIEW_ADJUST },
+  };
   const cleanups: (() => void)[] = [];
   const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement | null, type: K, fn: (e: HTMLElementEventMap[K]) => void): void => {
     if (!el) return;
     el.addEventListener(type, fn);
     cleanups.push(() => el.removeEventListener(type, fn));
+  };
+
+  const setCollapsed = (collapsed: boolean): void => {
+    if (!panelBody || !collapseBtn) return;
+    panelBody.hidden = collapsed;
+    collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+    collapseBtn.textContent = collapsed ? '開く' : '折りたたむ';
   };
 
   const bindDrop = (el: HTMLElement | null, slot: RunSlot | 'auto'): void => {
@@ -105,32 +134,58 @@ export function bindViewerUi(callbacks: ViewerUiCallbacks): ViewerUiController {
   on(clearGhost, 'click', () => callbacks.onClearSlot('ghost'));
   on(resetBtn, 'click', () => callbacks.onResetToPreview());
   on(playBtn, 'click', () => callbacks.onTogglePlay());
+  on(jumpStartBtn, 'click', () => callbacks.onJumpToRidingStart());
   on(seekBar, 'input', () => callbacks.onSeek(seekTimeFromBarValue(seekBar?.value, lastDurationMs)));
-  for (const btn of cameraBtns) {
-    on(btn, 'click', () => {
-      const preset = parseCameraPreset(btn.dataset.camera);
-      if (preset !== null) callbacks.onSelectCamera(preset);
-    });
-  }
-  for (const btn of speedBtns) {
-    on(btn, 'click', () => {
-      const speed = parsePlaybackSpeed(btn.dataset.speed);
-      if (speed !== null) callbacks.onChangeSpeed(speed);
-    });
-  }
-  on(collapseBtn, 'click', () => {
-    if (!panelBody || !collapseBtn) return;
-    panelBody.hidden = !panelBody.hidden;
-    collapseBtn.setAttribute('aria-expanded', String(!panelBody.hidden));
-    collapseBtn.textContent = panelBody.hidden ? '開く' : '折りたたむ';
+  for (const btn of cameraBtns) on(btn, 'click', () => { const p = parseCameraPreset(btn.dataset.camera); if (p) callbacks.onSelectCamera(p); });
+  for (const btn of speedBtns) on(btn, 'click', () => { const s = parsePlaybackSpeed(btn.dataset.speed); if (s !== null) callbacks.onChangeSpeed(s); });
+  for (const input of yawInputs) on(input, 'input', () => { const s = asSlot(input.dataset.slot); const deg = Number(input.value); if (s && Number.isFinite(deg)) callbacks.onAdjustSlot(s, { mountYawOffsetDeg: deg }); });
+  for (const btn of flipBtns) on(btn, 'click', () => { const s = asSlot(btn.dataset.slot); if (!s) return; const cur = lastAdjust[s].mountYawOffsetDeg; callbacks.onAdjustSlot(s, { mountYawOffsetDeg: cur > 0 ? cur - 180 : cur + 180 }); });
+  for (const btn of stanceBtns) on(btn, 'click', () => { const s = asSlot(btn.dataset.slot), st = asStance(btn.dataset.stance); if (s && st) callbacks.onAdjustSlot(s, { stance: st }); });
+  for (const btn of relYawBtns) on(btn, 'click', () => { const s = asSlot(btn.dataset.slot); if (s) callbacks.onAdjustSlot(s, { applyRelativeYaw: !lastAdjust[s].applyRelativeYaw }); });
+  for (const btn of neutralBtns) on(btn, 'click', () => { const s = asSlot(btn.dataset.slot); if (s) callbacks.onAdjustSlot(s, { applyNeutralCorrection: !lastAdjust[s].applyNeutralCorrection }); });
+  on(collapseBtn, 'click', () => { if (panelBody) setCollapsed(!panelBody.hidden); });
+  on(minimapCollapseBtn, 'click', () => {
+    if (!minimapBody || !minimapCollapseBtn) return;
+    minimapBody.hidden = !minimapBody.hidden;
+    minimapCollapseBtn.setAttribute('aria-expanded', String(!minimapBody.hidden));
+    minimapCollapseBtn.textContent = minimapBody.hidden ? '表示' : '隠す';
   });
 
+  const renderSlotAdjust = (slot: RunSlot, run: LoadedRun | null, adj: SlotViewAdjust): void => {
+    lastAdjust[slot] = adj;
+    const wrap = byId(`${slot}-adjust`);
+    if (wrap) wrap.hidden = run === null;
+    if (!run) return;
+    const yawVal = byId(`${slot}-yaw-val`);
+    if (yawVal) yawVal.textContent = `${adj.mountYawOffsetDeg > 0 ? '+' : ''}${adj.mountYawOffsetDeg}°`;
+    for (const input of yawInputs) if (input.dataset.slot === slot) input.value = String(adj.mountYawOffsetDeg);
+    const hint = byId(`${slot}-flip-hint`);
+    if (hint) hint.hidden = !(run.suggestedFlip180 === true && adj.mountYawOffsetDeg === 0);
+    for (const btn of stanceBtns) if (btn.dataset.slot === slot) btn.setAttribute('aria-pressed', String(btn.dataset.stance === adj.stance));
+    for (const btn of relYawBtns) if (btn.dataset.slot === slot) {
+      btn.disabled = run.hasWorldYaw === false;
+      btn.setAttribute('aria-pressed', String(adj.applyRelativeYaw && run.hasWorldYaw !== false));
+    }
+    const hasNeutral = Boolean(run.neutralOffset);
+    for (const btn of neutralBtns) if (btn.dataset.slot === slot) {
+      btn.disabled = !hasNeutral;
+      btn.setAttribute('aria-pressed', String(adj.applyNeutralCorrection && hasNeutral));
+    }
+    const badge = byId(`${slot}-neutral-badge`);
+    if (badge) {
+      const text = adj.applyNeutralCorrection ? formatNeutralOffsetBadge(run.neutralOffset) : '';
+      badge.textContent = text;
+      badge.hidden = text === '';
+    }
+  };
+
   return {
+    setCollapsed,
     renderState(v): void {
       lastDurationMs = v.durationMs;
       const loaded = v.mode === 'loaded';
       if (modePill) modePill.textContent = loaded ? '比較再生モード' : 'プレビュー';
-      if (primaryMeta) primaryMeta.textContent = v.primary ? formatRunMeta(v.primary) : 'imu.csv (+ summary.json) / ai_bundle.json をドロップ';
+      if (primaryMeta) primaryMeta.textContent = v.primary ? formatRunMeta(v.primary) : 'imu.csv (+ summary.json / gps.csv) / ai_bundle.json をドロップ';
       if (ghostMeta) ghostMeta.textContent = v.ghost ? formatRunMeta(v.ghost) : '2 本目をドロップまたは選択（任意）';
       if (clearPrimary) clearPrimary.hidden = v.primary === null;
       if (clearGhost) clearGhost.hidden = v.ghost === null;
@@ -139,9 +194,16 @@ export function bindViewerUi(callbacks: ViewerUiCallbacks): ViewerUiController {
       if (resetBtn) resetBtn.hidden = !loaded;
       if (playbackEl) playbackEl.hidden = !loaded;
       if (playBtn) playBtn.textContent = v.isPlaying ? '一時停止' : '再生';
+      if (jumpStartBtn) jumpStartBtn.hidden = !(loaded && (v.primary?.ridingStartMs ?? v.ghost?.ridingStartMs ?? 0) > 0);
       if (seekBar) seekBar.value = computeSeekBarValue(v.currentTimeMs, v.durationMs);
       if (timeEl) timeEl.textContent = `${formatTime(v.currentTimeMs)} / ${formatTime(v.durationMs)}`;
-      if (poseEl) poseEl.textContent = formatPoseReadout(v.primaryPose, v.ghostPose);
+      if (poseEl) {
+        const base = formatPoseReadout(v.primaryPose, v.ghostPose);
+        const spd = v.primaryPose?.speedKmh ?? v.ghostPose?.speedKmh ?? null;
+        poseEl.textContent = spd !== null && base ? `${base}  |  速度: ${formatSpeedKmh(spd)}` : base;
+      }
+      renderSlotAdjust('primary', v.primary, v.primaryAdjust);
+      renderSlotAdjust('ghost', v.ghost, v.ghostAdjust);
       for (const btn of cameraBtns) btn.setAttribute('aria-pressed', String(btn.dataset.camera === v.cameraPreset));
       for (const btn of speedBtns) btn.setAttribute('aria-pressed', String(Number(btn.dataset.speed) === v.speed));
       const warnKey = v.warnings.join('\n');

@@ -82,37 +82,43 @@ grep -rn 'data-placeholder=' site/
 
 プライバシー不変条件として、ユーザーデータはすべてブラウザメモリ内のみで処理し、外部サーバーへ送信しません。`viewer/index.html` の CSP `<meta>` タグ（`connect-src 'none'`）でも外部通信を機械的に遮断しています。
 
-### 3.2 モジュール構成（Phase 1 MVP 実装済み）
+### 3.2 モジュール構成（実装済み）
 
 ※ UI 調整で陳腐化しやすい色コードやカメラ座標などの数値定数は本文に固定せず、構造と責務を定義します。
 
 | 層 / ファイル | 責務 |
 | :--- | :--- |
-| `viewer/src/core/types.ts` | 共通ドメイン型（`ImuRawSample`, `SessionMetadata`, `LoadedRun`, `SampledPose` 等）および装着位置→ロール軸マッピング（`Waist: X`, `Board: Y`, `Pocket`/`Other: Z`） |
-| `viewer/src/core/parser.ts` | `imu.csv`（BOM/CRLF/ヘッダー名解決/欠損行スキップ/200,000 行上限）・`summary.json`・`ai_bundle.json`（`schema_version: 1`）のパースおよび 2 スロット向けファイル自動ペアリング（`history_summary.json` や非 IMU CSV は明示拒否） |
-| `viewer/src/core/orientation.ts` | Carvo SSOT 準拠の基準姿勢解決（`quaternion_ref` → 先頭有効 `quaternion` → 重力フォールバック符号反転）、世界鉛直 Twist 除去、右手正規直交基底による Three.js 相似変換、最短経路 SLERP |
-| `viewer/src/core/loadFilter.ts` | 5Hz 2 次 Butterworth LPF（12Hz 以上時適用・低レート `ai_bundle.json` はバイパス）による合成荷重 G 算出と `summary.json` 行数/尺不一致警告 |
-| `viewer/src/core/playback.ts` | 2 ラン統合タイムライン（`0..max(durA, durB)`）・再生速度（`0.25x` / `0.5x` / `1.0x`）・シーク・終了ランの最終姿勢クランプ |
-| `viewer/src/scene/rig.ts` | 1 点腰 IMU 剛体リグ（ボード＋ノーズ＋支柱＋腰プレート＋荷重リング）、荷重 G に応じたリングスケール/色補間と上下沈み込み、明示 `disposeRiderRig` |
-| `viewer/src/scene/viewerScene.ts` | Three.js シーン、カメラ 3 視点プリセット（後方・真上・正面）、リサイズ・WebGL コンテキストロスト・リソース破棄制御 |
-| `viewer/src/ui/controls.ts` | 2 スロット（Primary / Ghost）D&D・ファイル選択、カメラ 3 視点、再生/速度/シークバー、モバイル折りたたみパネル、`textContent` 専用エラー/警告表示 |
-| `viewer/src/main.ts` | `preview` / `loaded` モード分離と `core/`・`scene/`・`ui/` の薄い結線 |
+| `viewer/src/core/types.ts` | 共通ドメイン型（`ImuRawSample`, `SessionMetadata`, `LoadedRun`, `SampledPose`, `Stance`, `SlotViewAdjust`, `GpsTrack`, `WaveformSeries`, `RidingNeutralOffset` 等）および装着位置→ロール軸マッピング |
+| `viewer/src/core/parser.ts` | `imu.csv`（BOM/CRLF/ヘッダー名解決/欠損行スキップ/200,000 行上限/`baseElapsedMs`）・`summary.json`・`ai_bundle.json`（`schema_version: 1`、`downsampled_gps` 抽出）のパースおよび 2 スロット向けファイル自動ペアリング（`pairSessionFiles`：`gps.csv` 同伴対応・GPS 単独投入拒否） |
+| `viewer/src/core/gps.ts` | `gps.csv` パース（50,000 行上限・ヘッダーのみ正常受理）・`imuBaseElapsedMs` 時刻整列・`accuracy_m <= 15.0` フィルタ・2 ラン ENU 投影（5 km 共有/分離・10 m 最小スパンガード）・最寄り時刻検索・累積距離算出 |
+| `viewer/src/core/orientation.ts` | Carvo SSOT 準拠の基準姿勢解決（`quaternion_ref` → 先頭有効 `quaternion` → 重力フォールバック符号反転）、横向き腰装着（`Waist` かつ `sin(30°)` 縮退時）の端末長辺 `Y` 水平射影自動切替、世界鉛直 Yaw/Tilt 分解（`decomposeWorldYawAndTilt`）、右手正規直交基底による Three.js 相似変換、最短経路 SLERP |
+| `viewer/src/core/fallLine.ts` | 座標非依存の鉛直旋回角速度（$\vec{\omega} \cdot \hat{u}_{\text{curr}}$）、2.5 秒持続窓の停止区間検出・滑走開始時刻算出、滑走区間限定ゼロ位相ローカルフォールライン相対 Yaw、定数サブサンプリングによるオプトイン滑走ニュートラル補正、180° 反転ヒント推定、最大 1,500 バケット波形圧縮 |
+| `viewer/src/core/viewAdjust.ts` | O(1) スロット別装着向き回転（`-180°..+180°`）・オプトインニュートラル補正・相対 Yaw 左乗算（$q_Y(\Delta\psi) \otimes q_{\text{tilt}}$）・最短角補間（`wrapPi` / `lerpAngleRad`） |
+| `viewer/src/core/loadFilter.ts` | 5Hz 2 次 Butterworth LPF（12Hz 以上時適用・低レート `ai_bundle.json` はバイパス）による合成荷重 G 算出、GPS/フォールライン/ニュートラル補正/波形統合構築、`summary.json` 行数/尺不一致警告 |
+| `viewer/src/core/playback.ts` | 2 ラン統合タイムライン（`0..max(durA, durB)`）・再生速度（`0.25x` / `0.5x` / `1.0x`）・シーク・相対 Yaw 最短角補間・速度/距離補間・終了ランの最終姿勢クランプ |
+| `viewer/src/core/viewFormat.ts` | 時刻・メタ情報・姿勢/速度テレメトリ・ニュートラル補正角バッジ・シークバー変換の純粋フォーマッタ |
+| `viewer/src/scene/rig.ts` | 横乗りスタンス対応 1 点腰 IMU リグ（Regular/Goofy バインディング向き・トゥ/ヒール色識別エッジ・腰前面バー・荷重リング）、`applySlotViewAdjust` の O(1) 反映、明示 `disposeRiderRig` |
+| `viewer/src/scene/viewerScene.ts` | Three.js シーン、`OrbitControls` 自由視点（`enableDamping = false`・距離/極角制限・一時停止中 `change` 即描画）、カメラ 3 視点プリセット（再クリック同期リセット）、決定論的 `+Z` スクロール床グリッド、リサイズ・WebGL コンテキストロスト・リソース破棄制御 |
+| `viewer/src/ui/minimap.ts` | オフスクリーン `<canvas>` キャッシュ付き 2D ENU コースミニマップ（速度帯色分け・現在位置/方位矢印・クリック/ドラッグ最寄り時刻シーク・GPS 欠損時自動非表示・`dispose()`） |
+| `viewer/src/ui/waveform.ts` | オフスクリーン `<canvas>` キャッシュ付き下部タイムライン波形スクラブバー（速度・左右ターン旋回角速度・合成 G・停止区間グレー帯・`max(durA, durB)` 横軸統一・クリック/ドラッグシーク・`dispose()`） |
+| `viewer/src/ui/controls.ts` | 2 スロット（Primary / Ghost）D&D・ファイル選択、スロット別装着向き/180° 反転/スタンス/相対 Yaw/水平補正 UI、カメラ 3 視点、再生/速度/滑走開始ジャンプ/シークバー、左上折りたたみパネル（モバイル読込時自動折りたたみ）、`textContent` 専用エラー/警告表示 |
+| `viewer/src/main.ts` | `preview` / `loaded` モード分離と `core/`・`scene/`・`ui/`（`minimap` / `waveform` / `controls`）の薄い結線 |
 
 ### 3.3 ライフサイクル・アクセシビリティ防御（実装済み）
 
 | 対象 | 現行挙動 |
 | :--- | :--- |
-| `prefers-reduced-motion: reduce` | プレビュー時は静止フレーム描画。比較再生モードでモーション軽減が有効化された場合は自動再生を停止し、解除時も手動一時停止を意図せず再開しない |
+| `prefers-reduced-motion: reduce` | プレビュー時は静止フレーム描画。比較再生モードでモーション軽減が有効化された場合は自動再生を停止し、解除時も手動一時停止を意図せず再開しない（`OrbitControls` ドラッグ時は `change` イベントで単発再描画） |
 | `visibilitychange`（`document.hidden`） | タブ非表示時に `requestAnimationFrame` を停止し、復帰時は手動一時停止中を除き再開 |
-| `ResizeObserver` + `window.resize` | コンテナサイズ変化に合わせてカメラのアスペクト比とレンダラーサイズを追従（静止時は直前フレームを再描画） |
+| `ResizeObserver` + `window.resize` | 3D ビューポート・ミニマップ・波形キャンバスのサイズ変化に追従してオフスクリーンキャッシュと描画を更新 |
 | `webglcontextlost` / `webglcontextrestored` | `preventDefault()` で復帰待機を許可し、喪失時はループ停止・復帰時に再開 |
 | WebGL 初期化失敗 | `try/catch` で捕捉し、`.canvas-fallback` 要素とステータス領域に案内文を表示 |
-| `pagehide` | アニメーション停止、全イベントリスナー・`ResizeObserver` 解除、`ui.dispose()`・`disposeRiderRig`・`grid.dispose()`・`renderer.dispose()` を実行 |
+| `pagehide` | アニメーション停止、全イベントリスナー・`ResizeObserver` 解除、`minimap.dispose()`・`waveform.dispose()`・`ui.dispose()`・`controls.dispose()`・`disposeRiderRig`・`grid.dispose()`・`renderer.dispose()` を実行 |
 
 ### 3.4 現行範囲と今後の予定
 
-- **実装済み（Phase 1 MVP）:** 2 スロット読み込み（`imu.csv` / `summary.json` / `ai_bundle.json`）、基準姿勢補正、定位置 3D ゴースト比較、カメラ 3 視点プリセット、G 荷重リング・沈み込み視覚化、基本再生コントロール（再生/一時停止・`0.25x/0.5x/1.0x`・シークバー）、`connect-src 'none'` CSP、コアユニットテスト 26 ケース。
-- **今後の拡張（Phase 2）:** ターン位相自動同期（正規化ループ）、左右ミラー反転トグル、波形連動スクラブ、`MediaRecorder` WebM クリップ書き出し。
+- **実装済み（Phase 1 MVP ＋ 実滑走リンク感向上）:** 2 スロット読み込み（`imu.csv` / `summary.json` / `gps.csv` / `ai_bundle.json`）、横向き腰装着自動検出・スロット別装着向きオフセット（`-180°..+180°` / 180° 反転・ヒント）、Regular/Goofy 横乗りスタンスリグ、ローカルフォールライン相対 Yaw・オプトイン滑走ニュートラル補正、決定論的スクロール床グリッド、`OrbitControls` 自由視点、2D ENU コースミニマップ、下部タイムライン波形スクラブバー（停止区間グレー帯・滑走開始ジャンプ）、`style-src 'self'` / `connect-src 'none'` CSP、コアユニットテスト 9 スイート 52 ケース。
+- **今後の拡張（Phase 2 残項目）:** ターン位相自動同期（正規化ループ）、左右ミラー反転トグル、`MediaRecorder` WebM クリップ書き出し、3D ワールド空間追従モード等の発展機能。
 
 ---
 
